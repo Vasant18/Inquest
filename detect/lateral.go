@@ -8,9 +8,11 @@ import (
 	"github.com/Vasant18/inquest/graph"
 )
 
-// shows compromise says whether a finding is strong enough to call its host
+// Strong says whether a finding is strong enough to call its host
 // compromised: weak or unrelated findings do not turn an ordinary login from
-// that host into a lateral move.
+// that host into a lateral move, or a few notices into an incident.
+func (f Finding) Strong() bool { return shows(f) }
+
 func shows(f Finding) bool {
 	if f.Rule == "backup-verdict" || f.Rule == "ambiguous-log-line" {
 		return false

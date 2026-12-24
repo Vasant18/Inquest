@@ -222,6 +222,11 @@ name only when it runs from a system directory.
    - rebuild or restore each host from its recovery point;
    - re-enable logging where it was tampered with.
 
+Details of the grouping, the strength a finding needs to start an incident,
+how the onset and the recovery points are chosen, and the playbook order are
+in `docs/incidents.md`. A group of weak findings is reported as notices, not
+as an incident.
+
 ### Query layer (`query/`)
 
 One read-only API is shared by the CLI, the investigator's tools and the MCP
@@ -374,7 +379,7 @@ only when a key is given, and its results are reported separately.
 | Parsers (auditd, auth log, journald, Zeek, file events, backups, indicators) | done |
 | Entity graph | done |
 | Detection rules | done |
-| Incident assembly: cluster, onset, principals, blast radius, recovery point, remediation | planned |
+| Incident assembly: cluster, onset, principals, blast radius, recovery point, remediation | done |
 | Query layer | planned |
 | Simulator and engine evaluation | planned |
 | Investigator agent and checker | planned |

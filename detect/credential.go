@@ -38,6 +38,69 @@ func (s secret) matchPath(p string, unres bool) bool {
 	return s.set.match(p, unres)
 }
 
+// hit says which file an event reads that this secret covers, by which
+// program, and whether the path was only a name.
+func (s secret) hit(e *event.Event) (file, prog string, unres bool) {
+	switch e.Kind {
+	case event.FileRead:
+		if s.matchPath(e.Path, unresolved(e)) {
+			return e.Path, baseName(e.Exe), unresolved(e)
+		}
+	case event.Exec:
+		if !readers[baseName(e.Exe)] {
+			return "", "", false
+		}
+		args := shellSplit(e.Cmd)
+		for _, a := range args[min(1, len(args)):] {
+			// The program's own name is not an argument it reads.
+			if !strings.HasPrefix(a, "/") && e.Attr("cwd") != "" {
+				a = path.Join(e.Attr("cwd"), a)
+			}
+			if strings.HasPrefix(a, "/") && s.matchPath(path.Clean(a), false) {
+				return a, baseName(e.Exe), false
+			}
+		}
+	}
+	return "", "", false
+}
+
+// SecretFile is a secret an event reads and the file it reads it from.
+type SecretFile struct{ Secret, File string }
+
+// CredentialFiles lists every secret an event reads, whatever program does the
+// reading: a file read, or each file a reading command line names.
+func CredentialFiles(e *event.Event) []SecretFile {
+	var out []SecretFile
+	switch e.Kind {
+	case event.FileRead:
+		for _, s := range secrets {
+			if f, _, _ := s.hit(e); f != "" {
+				out = append(out, SecretFile{s.name, f})
+			}
+		}
+	case event.Exec:
+		if !readers[baseName(e.Exe)] {
+			return nil
+		}
+		args := shellSplit(e.Cmd)
+		for _, a := range args[min(1, len(args)):] {
+			if !strings.HasPrefix(a, "/") && e.Attr("cwd") != "" {
+				a = path.Join(e.Attr("cwd"), a)
+			}
+			if !strings.HasPrefix(a, "/") {
+				continue
+			}
+			a = path.Clean(a)
+			for _, s := range secrets {
+				if s.matchPath(a, false) {
+					out = append(out, SecretFile{s.name, a})
+				}
+			}
+		}
+	}
+	return out
+}
+
 // credentialAccess: a file that holds secrets is read by a program that has no
 // business with it, or named on the command line of one that reads files.
 func (r *run) credentialAccess() []Finding {
@@ -46,29 +109,7 @@ func (r *run) credentialAccess() []Finding {
 	conf := map[k]float64{}
 	for _, e := range r.ofKind(event.FileRead, event.Exec) {
 		for _, s := range secrets {
-			var hit, prog string
-			unres := false
-			switch e.Kind {
-			case event.FileRead:
-				if s.matchPath(e.Path, unresolved(e)) {
-					hit, prog, unres = e.Path, baseName(e.Exe), unresolved(e)
-				}
-			case event.Exec:
-				if !readers[baseName(e.Exe)] {
-					continue
-				}
-				args := shellSplit(e.Cmd)
-				for _, a := range args[min(1, len(args)):] {
-					// The program's own name is not an argument it reads.
-					if !strings.HasPrefix(a, "/") && e.Attr("cwd") != "" {
-						a = path.Join(e.Attr("cwd"), a)
-					}
-					if strings.HasPrefix(a, "/") && s.matchPath(path.Clean(a), false) {
-						hit, prog = a, baseName(e.Exe)
-						break
-					}
-				}
-			}
+			hit, prog, unres := s.hit(e)
 			if hit == "" || s.allowed[trustedName(e)] {
 				continue
 			}
