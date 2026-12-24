@@ -153,7 +153,8 @@ func TestAuditArm64Syscalls(t *testing.T) {
 func TestAuditLoginRecords(t *testing.T) {
 	fail := rec("USER_AUTH", 60, `pid=900 uid=0 auid=4294967295 ses=4294967295 msg='op=PAM:authentication acct="admin" exe="/usr/sbin/sshd" hostname=192.0.2.10 addr=192.0.2.10 terminal=ssh res=failed'`)
 	e := one(t, fail)
-	if e.Kind != event.AuthFail || e.User != "admin" || e.SrcIP != "192.0.2.10" || e.Attr("service") != "sshd" || e.AUID != "" || e.Outcome != "failure" {
+	if e.Kind != event.AuthFail || e.User != "admin" || e.SrcIP != "192.0.2.10" || e.Attr("service") != "sshd" || e.AUID != "" || e.Outcome != "failure" ||
+		e.UID != "" || e.Attr("caller_uid") != "0" {
 		t.Fatalf("%+v", e)
 	}
 	ok := rec("USER_AUTH", 61, `pid=901 uid=0 auid=4294967295 ses=4294967295 msg='op=PAM:authentication acct="alice" exe="/usr/sbin/sshd" hostname=? addr=198.51.100.7 terminal=ssh res=success'`)

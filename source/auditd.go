@@ -481,6 +481,9 @@ func buildOther(r *arec) (event.Event, bool) {
 	case "USER_AUTH", "USER_START", "USER_END":
 		op := plain(in, "op")
 		e.User = text(in, "acct")
+		// uid in these records is the calling process's (sshd runs as root), not the user's.
+		e.SetAttr("caller_uid", e.UID)
+		e.UID = ""
 		if a := canonIP(plain(in, "addr")); a != "" {
 			e.SrcIP = a
 		} else if h := plain(in, "hostname"); h != "" && h != "?" && h != "?)" {

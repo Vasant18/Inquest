@@ -145,7 +145,8 @@ func interpret(prog, msg string) (event.Event, bool) {
 		return e, true
 	}
 	if m := rePAMAuth.FindStringSubmatch(msg); m != nil {
-		e := event.Event{Kind: event.AuthFail, Outcome: "failure", User: clip(m[8]), UID: m[3], SrcIP: canonIP(m[7])}
+		e := event.Event{Kind: event.AuthFail, Outcome: "failure", User: clip(m[8]), SrcIP: canonIP(m[7])}
+		e.SetAttr("caller_uid", m[3])
 		e.SetAttr("service", m[1])
 		e.SetAttr("tty", m[5])
 		e.SetAttr("logname", clip(m[2]))

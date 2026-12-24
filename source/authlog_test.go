@@ -259,3 +259,11 @@ func TestAHostileUserNameCannotChooseTheSourceAddress(t *testing.T) {
 		t.Fatalf("%+v %+v", evs[2], evs[3])
 	}
 }
+
+func TestPAMFailureKeepsTheCallersUIDApart(t *testing.T) {
+	in := "Mar  1 02:03:04 h su[5]: pam_unix(su:auth): authentication failure; logname=alice uid=1001 euid=0 tty=/dev/pts/0 ruser=alice rhost=  user=root\n"
+	evs, _ := parseWith(t, "authlog", Meta{}, in)
+	if len(evs) != 1 || evs[0].User != "root" || evs[0].UID != "" || evs[0].Attr("caller_uid") != "1001" || evs[0].Attr("logname") != "alice" {
+		t.Fatalf("%+v", evs)
+	}
+}
