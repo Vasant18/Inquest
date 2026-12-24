@@ -20,12 +20,12 @@ func TestWhoTheEngineHoldsAsTheAttacker(t *testing.T) {
 	f := holding(incident.Incident{Principals: incident.Principals{
 		Users: []string{"user:deploy@web1"}, Sessions: []string{"session:web1:7"}, Processes: []string{"process:web1:1300:1"}, Addresses: []string{"198.51.100.7"}}})
 	for _, held := range []string{"user:deploy@web1", "session:web1:7", "process:web1:1300:1", "ip:198.51.100.7"} {
-		if s, why := f.actor(held); why != "" || !strings.Contains(s, "INC-1") || !strings.Contains(s, held) {
+		if s, why := f.actor(f.incidents[0], held); why != "" || !strings.Contains(s, "INC-1") || !strings.Contains(s, held) {
 			t.Errorf("%s: %q %q", held, s, why)
 		}
 	}
 	for _, not := range []string{"user:alice@web1", "session:web1:8", "process:web1:1301:1", "ip:198.51.100.8", "198.51.100.7", "host:web1"} {
-		if _, why := f.actor(not); why == "" || !strings.Contains(why, "user:deploy@web1") {
+		if _, why := f.actor(f.incidents[0], not); why == "" || !strings.Contains(why, "user:deploy@web1") {
 			t.Errorf("%s: %q", not, why)
 		}
 	}
@@ -40,43 +40,43 @@ func TestTheBlastRadiusIsReadRingByRing(t *testing.T) {
 	for subject, ring := range map[string]string{
 		"file:web1:/tmp/x": "direct", "file:files1:/srv/data/a.doc": "direct", "file:web1:/etc/shadow": "exposed", "host:db1": "one of the hosts",
 	} {
-		if s, why := f.affected(subject); why != "" || !strings.Contains(s, ring) {
+		if s, why := f.affected(f.incidents[0], subject); why != "" || !strings.Contains(s, ring) {
 			t.Errorf("%s: %q %q", subject, s, why)
 		}
 	}
 	// A directory the engine grouped stands for what is under it, and not for a neighbour.
 	for _, subject := range []string{"file:files1:/srv/database/a", "file:files1:/srv", "file:web1:/tmp/y", "host:app1"} {
-		if _, why := f.affected(subject); why == "" {
+		if _, why := f.affected(f.incidents[0], subject); why == "" {
 			t.Errorf("%s is not in the blast radius", subject)
 		}
 	}
 	// A host the attack reached is in the reached ring even when it is not listed among the incident's hosts.
 	g := holding(incident.Incident{Hosts: []string{"web1"}, Radius: incident.Radius{Reached: []incident.Item{{Node: "host:db1"}}}})
-	if s, why := g.affected("host:db1"); why != "" || !strings.Contains(s, "reached ring") {
+	if s, why := g.affected(g.incidents[0], "host:db1"); why != "" || !strings.Contains(s, "reached ring") {
 		t.Errorf("%q %q", s, why)
 	}
-	if s, why := g.lateral("host:db1"); why != "" || !strings.Contains(s, "reached host:db1") {
+	if s, why := g.lateral(g.incidents[0], "host:db1"); why != "" || !strings.Contains(s, "reached host:db1") {
 		t.Errorf("%q %q", s, why)
 	}
-	if _, why := g.lateral("host:web1"); why == "" {
+	if _, why := g.lateral(g.incidents[0], "host:web1"); why == "" {
 		t.Error("the host the attack came from was not reached")
 	}
 }
 
 func TestAWayInThatWasNotSeenIsNotClaimedAsOne(t *testing.T) {
 	seen := holding(incident.Incident{Initial: incident.Initial{Seen: true, Event: "e1", Rule: "brute-force-then-login"}, Principals: incident.Principals{Users: []string{"user:x@h"}}})
-	if s, why := seen.initial(claim("initial_access", "user:x@h", "y", "e0", "e1")); why != "" || !strings.Contains(s, "e1") || !strings.Contains(s, "brute-force-then-login") {
+	if s, why := seen.initial(seen.incidents[0], claim("initial_access", "user:x@h", "y", "e0", "e1")); why != "" || !strings.Contains(s, "e1") || !strings.Contains(s, "brute-force-then-login") {
 		t.Errorf("%q %q", s, why)
 	}
-	if _, why := seen.initial(claim("initial_access", "user:x@h", "y", "e0")); !strings.Contains(why, "the way in is event e1") {
+	if _, why := seen.initial(seen.incidents[0], claim("initial_access", "user:x@h", "y", "e0")); !strings.Contains(why, "is the way in of incident INC-1: event e1") {
 		t.Errorf("%q", why)
 	}
 	// Event e1 is not in this case, so the way in is about nobody; a subject that is not the attacker's is refused.
-	if _, why := seen.initial(claim("initial_access", "user:y@h", "y", "e1")); !strings.Contains(why, "which is not about user:y@h") {
+	if _, why := seen.initial(seen.incidents[0], claim("initial_access", "user:y@h", "y", "e1")); !strings.Contains(why, "which is not about user:y@h") {
 		t.Errorf("%q", why)
 	}
 	unseen := holding(incident.Incident{Initial: incident.Initial{Seen: false, Event: "e1", Summary: "the earliest sign was a miner"}})
-	if _, why := unseen.initial(claim("initial_access", "x", "y", "e1")); !strings.Contains(why, "the way in was not seen") || !strings.Contains(why, "a miner") {
+	if _, why := unseen.initial(unseen.incidents[0], claim("initial_access", "x", "y", "e1")); !strings.Contains(why, "the way in was not seen") || !strings.Contains(why, "a miner") {
 		t.Errorf("even the engine's own event is not a way in if the engine did not see one: %q", why)
 	}
 }
@@ -98,7 +98,7 @@ func TestRecoveryIsHeldToTheEnginesChoiceHostAndAsset(t *testing.T) {
 		"an earlier one, still clean":       {snap("web-18", "web1", "/srv", "clean", 6*time.Hour), "earlier than the engine's", ""},
 		"an earlier one, marked suspect":    {snap("web-18", "web1", "/srv", "suspect", 6*time.Hour), "", `marked "suspect"`},
 		"an earlier one, with no verdict":   {snap("web-18", "web1", "/srv", "", 6*time.Hour), "", "marked"},
-		"a later one, called clean":         {snap("web-30", "web1", "/srv", "clean", -6*time.Hour), "", "at or after the engine's choice"},
+		"a later one, called clean":         {snap("web-30", "web1", "/srv", "clean", -6*time.Hour), "", "at or after the choice of incident"},
 		"one taken at the same moment":      {snap("web-24b", "web1", "/srv", "clean", 0), "", "at or after"},
 		"another asset's snapshot":          {snap("var-18", "web1", "/srv-other", "clean", 6*time.Hour), "", "does not hold"},
 		"another host":                      {snap("app-18", "app1", "/srv", "clean", 6*time.Hour), "", "does not hold"},

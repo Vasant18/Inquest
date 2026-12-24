@@ -7,6 +7,7 @@ import (
 
 	"github.com/Vasant18/inquest/agent"
 	"github.com/Vasant18/inquest/event"
+	"github.com/Vasant18/inquest/incident"
 	"github.com/Vasant18/inquest/internal/fixture"
 	"github.com/Vasant18/inquest/query"
 )
@@ -139,7 +140,7 @@ func TestEachWayAClaimFails(t *testing.T) {
 		"an event about something else": {claim("actor", "user:deploy@web1", "x", k.snap["web-00"].Event),
 			"none of the cited events is about user:deploy@web1"},
 		"an actor the engine does not hold": {claim("actor", "user:admin@web1", "x", k.initial), "none of the cited events is about"},
-		"the wrong way in":                  {claim("initial_access", "file:web1:/etc/cron.d/miner", "x", k.cronWrite), "none of the cited events is the engine's way in"},
+		"the wrong way in":                  {claim("initial_access", "file:web1:/etc/cron.d/miner", "x", k.cronWrite), "is the way in of incident"},
 		"affected, but not in the radius":   {claim("affected", "host:app1", "x", k.initial), "none of the cited events is about host:app1"},
 		"lateral to a host not reached":     {claim("lateral", "host:web1", "x", k.initial), "did not find an attack reaching host:web1"},
 		"exfiltration the engine did not find": {claim("exfiltration", "file:web1:/etc/shadow", "x", k.shadowRead),
@@ -181,8 +182,8 @@ func TestRecoveryPoints(t *testing.T) {
 	}
 	// Taken after the attack and wrongly called clean; marked suspect; the model's words are not shown either way.
 	for name, c := range map[string]struct{ id, reason string }{
-		"a later snapshot the backup system calls clean": {"web-late", "at or after the engine's choice"},
-		"a snapshot marked suspect":                      {"web-bad", "at or after the engine's choice"},
+		"a later snapshot the backup system calls clean": {"web-late", "at or after the choice of incident"},
+		"a snapshot marked suspect":                      {"web-bad", "at or after the choice of incident"},
 	} {
 		o := one(t, judge(e, claimSnap(c.id)))
 		if o.Status != Rejected || o.Claim.Text != "" || !strings.Contains(strings.Join(o.Reasons, "|"), c.reason) {
@@ -405,7 +406,7 @@ func TestACaseWithNoIncidentHoldsNobodyAsAnAttacker(t *testing.T) {
 	p, _ := e.Events(query.EventFilter{Kinds: []string{"auth.ok"}, Limit: 1})
 	login := p.Events[0].ID
 	// With no incident to disagree with, a comment is kept as a comment, and the kinds that need an incident are refused.
-	for kind, want := range map[string]string{"actor": "no incident", "initial_access": "no incident", "affected": "not in the engine's blast radius", "lateral": "did not find"} {
+	for kind, want := range map[string]string{"actor": "part of an incident", "initial_access": "part of an incident", "affected": "part of an incident", "lateral": "part of an incident"} {
 		o := one(t, Check(e, agent.Account{Summary: "s", Claims: []agent.Claim{claim(kind, "user:admin@web1", "x", login)}}))
 		if o.Status != Rejected || !strings.Contains(strings.Join(o.Reasons, "|"), want) {
 			t.Errorf("%s: %+v", kind, o)
@@ -436,7 +437,7 @@ func TestAStageIsTiedToTheSubjectNotToAnyCitedEvent(t *testing.T) {
 	admin := adminLoginID(t, e)
 	for _, kind := range []string{"persistence", "exfiltration"} {
 		o := one(t, judge(e, claim(kind, "user:admin@web1", "admin did it", admin, k.cronWrite)))
-		if o.Status != Rejected || o.Statement != "" || !strings.Contains(strings.Join(o.Reasons, "|"), "stage is about user:admin@web1") {
+		if o.Status != Rejected || o.Statement != "" || !strings.Contains(strings.Join(o.Reasons, "|"), "is about user:admin@web1") {
 			t.Errorf("%s: %+v", kind, o)
 		}
 	}
@@ -456,12 +457,12 @@ func TestAStageIsTiedToTheSubjectNotToAnyCitedEvent(t *testing.T) {
 		t.Fatalf("%s is in the finding's entities after all", late)
 	}
 	f := &facts{e: e, events: map[string]*query.EventView{}}
-	s, why := f.stage(claim("x", late, "x", p.Events[0].ID), "impact")
+	s, why := f.stage(incOf(t, e), claim("x", late, "x", p.Events[0].ID), "impact")
 	if why != "" || !strings.Contains(s, "cites an event about "+late) {
 		t.Errorf("%q %q", s, why)
 	}
 	// The same event, named for a subject it is not about, is not enough.
-	if s, why := f.stage(claim("x", "user:admin@web1", "x", p.Events[0].ID), "impact"); why == "" {
+	if s, why := f.stage(incOf(t, e), claim("x", "user:admin@web1", "x", p.Events[0].ID), "impact"); why == "" {
 		t.Errorf("%q", s)
 	}
 	// And naming A while citing the event about B alone fails earlier, because no cited event is about A.
@@ -478,12 +479,12 @@ func TestStageReadsOnlyFindingsAboutTheSubject(t *testing.T) {
 	// Execution findings exist, about the attacker's processes and files, and cite events other than the admin's login.
 	c := claim("persistence", "user:admin@web1", "x", admin, k.minerCreate, k.cronWrite)
 	for _, stage := range []string{"execution", "persistence", "credential-access"} {
-		if s, why := f.stage(c, stage); why == "" {
+		if s, why := f.stage(incOf(t, e), c, stage); why == "" {
 			t.Errorf("%s: a finding about someone else was taken for one about the admin: %q", stage, s)
 		}
 	}
 	// The miner file's own findings are about it.
-	if s, why := f.stage(claim("x", "file:web1:/tmp/.x/miner", "x", k.minerCreate), "execution"); why != "" || !strings.Contains(s, "is about file:web1:/tmp/.x/miner") {
+	if s, why := f.stage(incOf(t, e), claim("x", "file:web1:/tmp/.x/miner", "x", k.minerCreate), "execution"); why != "" || !strings.Contains(s, "is about file:web1:/tmp/.x/miner") {
 		t.Errorf("%q %q", s, why)
 	}
 }
@@ -536,4 +537,13 @@ func TestStatementsAboutAnActorOrAHostAreAboutTheSubjectOnly(t *testing.T) {
 	if o.Status != Accepted || strings.Contains(o.Statement, "persistence") || !strings.Contains(o.Statement, "file:web1:/etc/shadow") {
 		t.Errorf("%+v", o)
 	}
+}
+
+func incOf(t *testing.T, e *query.Engine) incident.Incident {
+	t.Helper()
+	inc, err := e.Incident(e.Incidents()[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return inc
 }

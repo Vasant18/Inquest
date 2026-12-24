@@ -225,28 +225,37 @@ func (f *facts) judge(c agent.Claim) Outcome {
 	}
 	// 4. The kind agrees with the engine, and the checker writes what was verified.
 	var statement, why string
+	// Every kind but a comment and a recovery point is judged against the one
+	// incident the cited events belong to.
+	var inc incident.Incident
 	switch c.Kind {
-	case "actor":
-		statement, why = f.actor(c.Subject)
-	case "initial_access":
-		statement, why = f.initial(c)
-	case "affected":
-		statement, why = f.affected(c.Subject)
-	case "lateral":
-		statement, why = f.lateral(c.Subject)
-	case "exfiltration":
-		statement, why = f.stage(c, "exfiltration")
-	case "persistence":
-		statement, why = f.stage(c, "persistence")
-	case "recovery_point":
-		statement, why = f.recovery(snap)
-	case "other":
-		// A comment about something the engine already holds cannot be used to narrow it.
-		if held := f.held(c.Subject); held != "" {
-			why = fmt.Sprintf("the engine already holds %s (%s); a comment cannot stand in for the engine's answer, so use the kind that says what it is", text(c.Subject, 120), held)
-		} else {
-			o.Status = Unconfirmed
-			o.Reasons = append(o.Reasons, "no rule covers this and the engine does not hold the subject; the citations hold, and nothing is verified")
+	case "actor", "initial_access", "affected", "lateral", "exfiltration", "persistence":
+		inc, why = f.scope(c)
+	}
+	if why == "" {
+		switch c.Kind {
+		case "actor":
+			statement, why = f.actor(inc, c.Subject)
+		case "initial_access":
+			statement, why = f.initial(inc, c)
+		case "affected":
+			statement, why = f.affected(inc, c.Subject)
+		case "lateral":
+			statement, why = f.lateral(inc, c.Subject)
+		case "exfiltration":
+			statement, why = f.stage(inc, c, "exfiltration")
+		case "persistence":
+			statement, why = f.stage(inc, c, "persistence")
+		case "recovery_point":
+			statement, why = f.recovery(snap)
+		case "other":
+			// A comment about something the engine already holds cannot be used to narrow it.
+			if held := f.held(c.Subject); held != "" {
+				why = fmt.Sprintf("the engine already holds %s (%s); a comment cannot stand in for the engine's answer, so use the kind that says what it is", text(c.Subject, 120), held)
+			} else {
+				o.Status = Unconfirmed
+				o.Reasons = append(o.Reasons, "no rule covers this and the engine does not hold the subject; the citations hold, and nothing is verified")
+			}
 		}
 	}
 	if why != "" {
@@ -283,103 +292,139 @@ func (f *facts) snapshot(c agent.Claim, cited []*query.EventView) (*query.Backup
 	return nil, true
 }
 
-// held says how the engine holds a subject: as an attacker's, in the blast
-// radius, or as an affected host. It is empty when the engine does not hold it.
-func (f *facts) held(subject string) string {
-	if s, _ := f.actor(subject); s != "" {
-		return "controlled by the attacker"
+// inIncident says whether an event is part of an incident: one of the events
+// behind its blast radius or recovery points, or cited by one of its findings.
+func (f *facts) inIncident(inc incident.Incident, id string) bool {
+	for _, items := range [][]incident.Item{inc.Radius.Direct, inc.Radius.Reached, inc.Radius.Exposed} {
+		for _, it := range items {
+			if slices.Contains(it.Events, id) {
+				return true
+			}
+		}
 	}
-	if s, _ := f.affected(subject); s != "" {
-		return "in the blast radius"
+	for _, rp := range inc.Recovery {
+		if rp.Event == id {
+			return true
+		}
+	}
+	if v, ok := f.event(id); ok {
+		for _, fid := range v.Findings {
+			if fd, err := f.e.Finding(fid); err == nil && fd.Incident == inc.ID {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// scope finds the one incident the claim's cited events belong to. A claim
+// whose events are in none, or in more than one, is not judged: the engine's
+// facts are about an incident, and a claim must rest on one.
+func (f *facts) scope(c agent.Claim) (incident.Incident, string) {
+	var in []incident.Incident
+	for _, inc := range f.incidents {
+		if slices.ContainsFunc(c.Events, func(id string) bool { return f.inIncident(inc, id) }) {
+			in = append(in, inc)
+		}
+	}
+	switch len(in) {
+	case 0:
+		return incident.Incident{}, "none of the cited events is part of an incident the engine found"
+	case 1:
+		return in[0], ""
+	}
+	var names []string
+	for _, inc := range in {
+		names = append(names, inc.ID)
+	}
+	return incident.Incident{}, "the cited events belong to more than one incident (" + strings.Join(names, ", ") + "); a claim rests on one"
+}
+
+// held says how the engine holds a subject, in any incident: as an attacker's,
+// in the blast radius, or as an affected host. It is empty when it does not.
+func (f *facts) held(subject string) string {
+	for _, inc := range f.incidents {
+		if _, ok := actorIn(inc, subject); ok {
+			return "controlled by the attacker"
+		}
+		if s, _ := f.affected(inc, subject); s != "" {
+			return "in the blast radius"
+		}
 	}
 	return ""
 }
 
-func (f *facts) actor(subject string) (statement, why string) {
-	var held []string
-	for _, inc := range f.incidents {
-		p := inc.Principals
-		// The engine lists addresses bare; an entity ID has the prefix.
-		addr := strings.TrimPrefix(subject, "ip:")
-		isHeld := slices.Contains(p.Users, subject) || slices.Contains(p.Sessions, subject) || slices.Contains(p.Processes, subject) ||
-			(strings.HasPrefix(subject, "ip:") && slices.Contains(p.Addresses, addr))
-		if isHeld {
-			return fmt.Sprintf("%s is held by the engine as controlled by the attacker in incident %s", text(subject, 160), inc.ID), ""
-		}
-		held = append(held, p.Users...)
+// actorIn says whether an incident holds a subject as controlled by the attacker.
+// The engine lists addresses bare; an entity ID has the prefix.
+func actorIn(inc incident.Incident, subject string) (string, bool) {
+	p := inc.Principals
+	held := slices.Contains(p.Users, subject) || slices.Contains(p.Sessions, subject) || slices.Contains(p.Processes, subject) ||
+		(strings.HasPrefix(subject, "ip:") && slices.Contains(p.Addresses, strings.TrimPrefix(subject, "ip:")))
+	if !held {
+		return "", false
 	}
-	if len(f.incidents) == 0 {
-		return "", "the engine found no incident, so it holds nobody as an attacker"
-	}
-	return "", fmt.Sprintf("the engine does not hold %s as controlled by the attacker; it holds users %s", text(subject, 120), list(held, 5))
+	return fmt.Sprintf("%s is held by the engine as controlled by the attacker in incident %s", text(subject, 160), inc.ID), true
 }
 
-func (f *facts) initial(c agent.Claim) (statement, why string) {
-	if len(f.incidents) == 0 {
-		return "", "the engine found no incident, so it found no way in"
+func (f *facts) actor(inc incident.Incident, subject string) (statement, why string) {
+	if s, ok := actorIn(inc, subject); ok {
+		return s, ""
 	}
-	var seen []string
-	for _, inc := range f.incidents {
-		if !inc.Initial.Seen {
-			seen = append(seen, fmt.Sprintf("incident %s: the way in was not seen (%s)", inc.ID, text(inc.Initial.Summary, 160)))
-			continue
-		}
-		if slices.Contains(c.Events, inc.Initial.Event) {
-			// The way in must be about the claim's subject, or the subject must be one the attacker controlled.
-			about := false
-			if v, ok := f.event(inc.Initial.Event); ok {
-				about = slices.Contains(v.Nodes, c.Subject)
-			}
-			if s, _ := f.actor(c.Subject); about || s != "" {
-				return fmt.Sprintf("the engine's way in for incident %s is event %s, found by the rule %s, and %s is about it or held as the attacker's", inc.ID, inc.Initial.Event, text(inc.Initial.Rule, 80), text(c.Subject, 160)), ""
-			}
-			seen = append(seen, fmt.Sprintf("incident %s: the way in is event %s, which is not about %s, and the engine does not hold it as the attacker's", inc.ID, inc.Initial.Event, text(c.Subject, 120)))
-			continue
-		}
-		seen = append(seen, fmt.Sprintf("incident %s: the way in is event %s (%s)", inc.ID, inc.Initial.Event, inc.Initial.Rule))
-	}
-	return "", "none of the cited events is the engine's way in: " + strings.Join(seen, "; ")
+	return "", fmt.Sprintf("incident %s does not hold %s as controlled by the attacker; it holds users %s", inc.ID, text(subject, 120), list(inc.Principals.Users, 5))
 }
 
-func (f *facts) affected(subject string) (statement, why string) {
-	for _, inc := range f.incidents {
-		if h, ok := strings.CutPrefix(subject, "host:"); ok && slices.Contains(inc.Hosts, h) {
-			return fmt.Sprintf("%s is one of the hosts of incident %s", text(subject, 160), inc.ID), ""
-		}
-		for _, r := range []struct {
-			name  string
-			items []incident.Item
-		}{{"direct", inc.Radius.Direct}, {"reached", inc.Radius.Reached}, {"exposed", inc.Radius.Exposed}} {
-			for _, it := range r.items {
-				if it.Node == subject || (it.Grouped && strings.HasPrefix(subject, strings.TrimSuffix(it.Node, "/")+"/")) {
-					return fmt.Sprintf("%s is in the %s ring of the blast radius of incident %s", text(subject, 160), r.name, inc.ID), ""
-				}
+func (f *facts) initial(inc incident.Incident, c agent.Claim) (statement, why string) {
+	if !inc.Initial.Seen {
+		return "", fmt.Sprintf("incident %s: the way in was not seen (%s)", inc.ID, text(inc.Initial.Summary, 160))
+	}
+	if !slices.Contains(c.Events, inc.Initial.Event) {
+		return "", fmt.Sprintf("none of the cited events is the way in of incident %s: event %s (%s)", inc.ID, inc.Initial.Event, inc.Initial.Rule)
+	}
+	// The way in must be about the claim's subject, or the subject must be one this incident's attacker controlled.
+	about := false
+	if v, ok := f.event(inc.Initial.Event); ok {
+		about = slices.Contains(v.Nodes, c.Subject)
+	}
+	if _, held := actorIn(inc, c.Subject); about || held {
+		return fmt.Sprintf("the engine's way in for incident %s is event %s, found by the rule %s, and %s is about it or held as the attacker's in that incident", inc.ID, inc.Initial.Event, text(inc.Initial.Rule, 80), text(c.Subject, 160)), ""
+	}
+	return "", fmt.Sprintf("the way in of incident %s is event %s, which is not about %s, and that incident does not hold it as the attacker's", inc.ID, inc.Initial.Event, text(c.Subject, 120))
+}
+
+func (f *facts) affected(inc incident.Incident, subject string) (statement, why string) {
+	if h, ok := strings.CutPrefix(subject, "host:"); ok && slices.Contains(inc.Hosts, h) {
+		return fmt.Sprintf("%s is one of the hosts of incident %s", text(subject, 160), inc.ID), ""
+	}
+	for _, r := range []struct {
+		name  string
+		items []incident.Item
+	}{{"direct", inc.Radius.Direct}, {"reached", inc.Radius.Reached}, {"exposed", inc.Radius.Exposed}} {
+		for _, it := range r.items {
+			if it.Node == subject || (it.Grouped && strings.HasPrefix(subject, strings.TrimSuffix(it.Node, "/")+"/")) {
+				return fmt.Sprintf("%s is in the %s ring of the blast radius of incident %s", text(subject, 160), r.name, inc.ID), ""
 			}
 		}
 	}
-	return "", fmt.Sprintf("%s is not in the engine's blast radius or hosts", text(subject, 160))
+	return "", fmt.Sprintf("%s is not in the blast radius or hosts of incident %s", text(subject, 160), inc.ID)
 }
 
-func (f *facts) lateral(subject string) (statement, why string) {
-	for _, inc := range f.incidents {
-		for _, it := range inc.Radius.Reached {
-			if it.Node == subject {
-				return fmt.Sprintf("the attack in incident %s reached %s from another host", inc.ID, text(subject, 160)), ""
-			}
+func (f *facts) lateral(inc incident.Incident, subject string) (statement, why string) {
+	for _, it := range inc.Radius.Reached {
+		if it.Node == subject {
+			return fmt.Sprintf("the attack in incident %s reached %s from another host", inc.ID, text(subject, 160)), ""
 		}
 	}
-	return "", fmt.Sprintf("the engine did not find an attack reaching %s from another host", text(subject, 160))
+	return "", fmt.Sprintf("incident %s did not find an attack reaching %s from another host", inc.ID, text(subject, 160))
 }
 
-// stage is satisfied by a finding of the stage that is about the subject: it
-// lists the subject among its entities, or it cites an event that is itself
-// about the subject. A finding about something else, cited by another of the
-// claim's events, does not count, so a statement is never made about the
-// subject on the strength of a finding that is about someone else.
-func (f *facts) stage(c agent.Claim, stage string) (statement, why string) {
-	if page, err := f.e.Findings(query.FindingFilter{Entity: c.Subject, Stage: stage, Limit: 1}); err == nil && len(page.Findings) > 0 {
+// stage is satisfied by a finding of the stage, in this incident, that is about
+// the subject: it lists the subject among its entities, or it cites an event
+// that is itself about the subject. A finding about something else, cited by
+// another of the claim's events, or in another incident, does not count.
+func (f *facts) stage(inc incident.Incident, c agent.Claim, stage string) (statement, why string) {
+	if page, err := f.e.Findings(query.FindingFilter{Entity: c.Subject, Stage: stage, Incident: inc.ID, Limit: 1}); err == nil && len(page.Findings) > 0 {
 		fd := page.Findings[0]
-		return fmt.Sprintf("the engine's finding %s (%s) is about %s", fd.ID, text(fd.Rule, 80), text(c.Subject, 160)), ""
+		return fmt.Sprintf("the engine's finding %s (%s) in incident %s is about %s", fd.ID, text(fd.Rule, 80), inc.ID, text(c.Subject, 160)), ""
 	}
 	for _, id := range c.Events {
 		v, ok := f.event(id)
@@ -387,12 +432,12 @@ func (f *facts) stage(c agent.Claim, stage string) (statement, why string) {
 			continue
 		}
 		for _, fid := range v.Findings {
-			if fd, err := f.e.Finding(fid); err == nil && fd.Stage == stage {
-				return fmt.Sprintf("the engine's finding %s (%s) cites an event about %s", fd.ID, text(fd.Rule, 80), text(c.Subject, 160)), ""
+			if fd, err := f.e.Finding(fid); err == nil && fd.Stage == stage && fd.Incident == inc.ID {
+				return fmt.Sprintf("the engine's finding %s (%s) in incident %s cites an event about %s", fd.ID, text(fd.Rule, 80), inc.ID, text(c.Subject, 160)), ""
 			}
 		}
 	}
-	return "", fmt.Sprintf("no finding of the %s stage is about %s, or cites an event that is; if no rule covers it, the kind is \"other\"", stage, text(c.Subject, 160))
+	return "", fmt.Sprintf("no finding of the %s stage in incident %s is about %s, or cites an event that is; if no rule covers it, the kind is \"other\"", stage, inc.ID, text(c.Subject, 160))
 }
 
 // recovery accepts the engine's snapshot, or an earlier one the backup system
@@ -404,19 +449,27 @@ func (f *facts) recovery(b *query.BackupView) (statement, why string) {
 				continue
 			}
 			where := fmt.Sprintf("snapshot %s of %s %s, taken %s", text(b.ID, 80), text(b.Host, 64), text(b.Asset, 120), b.Time)
+			var st string
 			switch {
 			case rp.Rebuild:
-				return "", fmt.Sprintf("the engine found no snapshot of %s %s that can be trusted: %s", rp.Host, rp.Asset, text(rp.Reason, 200))
+				return "", fmt.Sprintf("incident %s found no snapshot of %s %s that can be trusted: %s", inc.ID, rp.Host, rp.Asset, text(rp.Reason, 200))
 			case rp.Snapshot == b.ID:
-				return where + " is the engine's recovery point", ""
+				st = where + " is the engine's recovery point"
 			case b.Verdict == "clean" && b.Time < query.TimeText(rp.Time):
-				return where + " is earlier than the engine's recovery point, and the backup system still calls it clean", ""
+				st = where + " is earlier than the engine's recovery point, and the backup system still calls it clean"
 			case b.Time >= query.TimeText(rp.Time):
-				return "", fmt.Sprintf("%s was taken at %s, at or after the engine's choice, %s at %s, which is the newest taken an hour before the attack reached %s", b.ID, b.Time, rp.Snapshot, query.TimeText(rp.Time), rp.Host)
+				return "", fmt.Sprintf("%s was taken at %s, at or after the choice of incident %s, %s at %s, which is the newest taken an hour before the attack reached %s", b.ID, b.Time, inc.ID, rp.Snapshot, query.TimeText(rp.Time), rp.Host)
 			default:
 				return "", fmt.Sprintf("%s is marked %q by the backup system", b.ID, b.Verdict)
 			}
+			// Every incident that holds this host and asset must agree.
+			if statement == "" {
+				statement = st
+			}
 		}
+	}
+	if statement != "" {
+		return statement, ""
 	}
 	return "", fmt.Sprintf("the engine does not hold %s %s as affected, so it has no recovery point for it", text(b.Host, 64), text(b.Asset, 120))
 }
