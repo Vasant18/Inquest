@@ -1,0 +1,74 @@
+# Detections
+
+`detect.Run` applies fixed rules to a case's events and its graph. No model is
+involved and the same events always give the same findings, whatever order
+they come in. Each finding says what was seen, which events show it (oldest
+and newest kept when there are more than 50), the graph nodes it is about, a
+severity, a stage, an ATT&CK technique, and a confidence.
+
+## The rules
+
+| Rule | Sees | Technique | Severity |
+|---|---|---|---|
+| `brute-force-then-login` | 10 or more failed logins from one address within 10 minutes, then a login from it within an hour | T1110 | high |
+| `login-from-indicator` | a login from an address on the indicator list | T1078 | high |
+| `first-seen-login` | a user with at least three logins in the baseline logs in from an address they never used, other than a host in the inventory | T1078 | medium, 0.5 |
+| `webserver-shell` | a shell or network tool started by a web server, or by the user a web server runs as | T1190 | high |
+| `privilege-escalation` | a user who never used sudo in the baseline does; a program runs as root for another user without being a setuid program meant for it | T1548 | medium or high |
+| `exec-from-writable` | a program run from `/tmp`, `/var/tmp`, `/dev/shm`, or a hidden directory in a home | T1059 | medium; high when hidden |
+| `download-and-run` | a file fetched with curl or wget is made executable and run within 30 minutes | T1105 | high |
+| `persistence` | a cron file, systemd unit, authorized key, shell startup file, preload library or init script is changed; an account is created; an account joins an admin group | T1053, T1543, T1098, T1546, T1574, T1037, T1136 | high |
+| `credential-access` | `/etc/shadow`, private SSH keys or cloud and tool credentials read by a program that has no business with them | T1003, T1552 | high or medium |
+| `defense-evasion` | a logging service stopped, audit turned off, a log or history file removed, or a command that does one of these | T1070, T1562 | high |
+| `indicator-traffic` | a connection, a lookup, a file hash, a file or program name, or a command matching an indicator | T1071, T1105 | high or medium |
+| `beaconing` | 8 or more connections to a destination new since the baseline, at gaps that vary by no more than 25% of their mean | T1071 | medium |
+| `large-egress` | 50 MiB or more to one outside address, new since the baseline, within an hour | T1048 | high |
+| `mass-file-change` | one program changes 50 or more files in two minutes, and 20 are renamed to new extensions, or a ransom note is created, or nearly all are deleted | T1486, T1485 | critical or high |
+| `backup-verdict` | the backup system marked snapshots suspect or infected | T1486 | high or medium |
+| `lateral-movement` | a host that already shows compromise logs in to another host | T1021 | high |
+| `ambiguous-log-line` | log lines whose free text reads like part of another line (see parsers) | T1070 | medium |
+
+`lateral-movement` runs after the others. A host counts as compromised from
+the time of its earliest finding that is high severity, or medium with
+confidence of 0.6 or more. Backup verdicts and ambiguous log lines do not
+count, so an ordinary login between two hosts is not lateral movement just
+because one of them has a noisy log.
+
+## The baseline
+
+Rules that ask whether something is new read what was normal first. By default
+that is the first day of the case, or a third of it if the case is shorter
+than three days; `Config.BaselineUntil` sets it. It records the addresses
+each user logged in from, who used sudo, who ran programs from writable
+directories (five or more runs means a developer's usual build, but never a
+hidden directory), and which destinations each host talked to.
+Indicators have no date and are left out of the case's span.
+
+## Programs that are allowed to do something
+
+Some programs read `/etc/shadow` or rotate logs legitimately, and the rules
+leave them alone. An attacker can call a program `sshd` or `logrotate` and run it
+from `/tmp`, so a name counts only when the program is in a system directory
+(`/usr`, `/bin`, `/sbin`, `/lib`). A name from a source that gives no path is
+taken as it is.
+
+## Unresolved paths
+
+A path the parser could not make absolute is matched by its last element, and
+only against patterns that name a file: `shadow` matches `/etc/shadow`, but
+`notes.txt` does not match `/etc/cron.d/*`. A finding that rests on one has a
+confidence of 0.5.
+
+## What the rules do not catch
+
+- Slow attacks: a password-guessing run below the threshold, or spread over
+  many addresses; beacons whose gaps vary by more than a quarter.
+- A program renamed and run from outside a system directory is not matched by
+  a rule that looks for `curl`, `wget`, `cat` or a package manager by name.
+- Encryption in place, with no rename, no note and no volume of writes that
+  stands out from a deploy.
+- Anything that leaves no event: execution needs `execve` in the audit log,
+  and file rules need file events from the audit log or a file monitor.
+- Data copied by a legitimate user to a legitimate place, which is what an
+  insider does.
+- Compromise before the baseline ends is part of the baseline.

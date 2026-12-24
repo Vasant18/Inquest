@@ -175,9 +175,14 @@ thresholds are configurable.
 | `mass-file-change` | One process writing, renaming or deleting many files quickly, new extensions, ransom-note names | T1486 |
 | `backup-verdict` | A snapshot marked suspect or infected | T1486 |
 | `lateral-movement` | A `host ─ssh→ host` edge whose source host is already compromised | T1021 |
+| `webserver-shell` | A shell or network tool started by a web server, or by its user | T1190 |
+| `ambiguous-log-line` | Log lines whose free text reads like part of another line | T1070 |
 
 "Baseline" means the part of the case before a configurable cut (the first
-24 hours by default), or a separate baseline case when one is given.
+24 hours by default, or a third of a case shorter than three days). Details,
+thresholds and what the rules do not catch are in `docs/detections.md`. The
+lists of programs allowed to read secrets or rotate logs match a program by
+name only when it runs from a system directory.
 
 ### Incident assembly (`incident/`)
 
@@ -368,7 +373,7 @@ only when a key is given, and its results are reported separately.
 | Events, case directory and verify | done |
 | Parsers (auditd, auth log, journald, Zeek, file events, backups, indicators) | done |
 | Entity graph | done |
-| Detection rules | planned |
+| Detection rules | done |
 | Incident assembly: cluster, onset, principals, blast radius, recovery point, remediation | planned |
 | Query layer | planned |
 | Simulator and engine evaluation | planned |
