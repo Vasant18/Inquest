@@ -137,6 +137,9 @@ func (r Report) JSON() ([]byte, error) { return json.MarshalIndent(r, "", "  ") 
 // code puts text in a Markdown code span, which cannot be broken out of: the
 // span is fenced with more backticks than any run in the text.
 func code(s string) string {
+	if s == "" {
+		return "` `" // two backticks alone are not a code span
+	}
 	longest, run := 0, 0
 	for _, c := range s {
 		if c == '`' {

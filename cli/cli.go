@@ -17,6 +17,7 @@ import (
 	"github.com/Vasant18/inquest/agent"
 	"github.com/Vasant18/inquest/casefile"
 	"github.com/Vasant18/inquest/check"
+	"github.com/Vasant18/inquest/event"
 	"github.com/Vasant18/inquest/mcp"
 	"github.com/Vasant18/inquest/query"
 	"github.com/Vasant18/inquest/report"
@@ -48,6 +49,16 @@ func Main(args []string, stdin io.Reader, stdout, stderr io.Writer, env Env) int
 		fmt.Fprintf(stderr, usage, strings.Join(source.Names(), ", "))
 		return 2
 	}
+	// Everything printed goes through one filter, so a field that came from a log, a parser, the
+	// case files or the command line can never reach a terminal as a control sequence. The MCP
+	// stream is protocol, not text for a person, and its answers are already cleaned.
+	so, se := newSafe(stdout), newSafe(stderr)
+	defer so.Flush()
+	defer se.Flush()
+	if args[0] != "mcp" {
+		stdout = so
+	}
+	stderr = se
 	cmd, rest := args[0], args[1:]
 	run := map[string]func([]string, io.Reader, io.Writer, io.Writer, Env) error{
 		"ingest": ingest, "verify": verify, "findings": findings, "incidents": incidents, "timeline": timeline,
@@ -198,14 +209,7 @@ func verify(args []string, _ io.Reader, out, errw io.Writer, _ Env) error {
 	return nil
 }
 
-func event0(s string) string {
-	return query.Cap(strings.Map(func(r rune) rune {
-		if r < 0x20 {
-			return '?'
-		}
-		return r
-	}, s), 400)
-}
+func event0(s string) string { return event.Cut(event.Printable(s), 400) }
 
 func findings(args []string, _ io.Reader, out, errw io.Writer, _ Env) error {
 	var dir string
@@ -400,7 +404,8 @@ func investigate(args []string, _ io.Reader, out, errw io.Writer, env Env) error
 			return err
 		}
 		defer f.Close()
-		w = f
+		w = newSafe(f)
+		defer w.(*safe).Flush()
 	}
 	r := report.Build(e, "Investigation: "+c.Meta.Name, checked)
 	if err := write(w, r, format); err != nil {

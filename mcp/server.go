@@ -16,6 +16,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Vasant18/inquest/agent"
+	"github.com/Vasant18/inquest/event"
 	"github.com/Vasant18/inquest/query"
 	"github.com/Vasant18/inquest/report"
 	"github.com/Vasant18/wayne/tool"
@@ -224,14 +225,11 @@ func (s *Server) handle(ctx context.Context, line []byte, tooLong bool) *respons
 	return failure(req.ID, -32601, "no method %q", clip(req.Method, 60))
 }
 
+// clip shortens text that came from a request, and makes it printable with the
+// project's one filter.
 func clip(s string, n int) string {
 	if len(s) > n {
 		s = s[:n]
 	}
-	return strings.ToValidUTF8(strings.Map(func(r rune) rune {
-		if r < 0x20 || r == 0x7f {
-			return '?'
-		}
-		return r
-	}, s), "?")
+	return event.Printable(s)
 }
