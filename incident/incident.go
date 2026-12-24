@@ -338,6 +338,15 @@ func (a *asm) onset(fs []detect.Finding) (Initial, time.Time) {
 	if len(pick.Events) > 0 {
 		in.Event = pick.Events[0]
 	}
+	// A guessing run is cited from its first attempt, but it got in at the login that worked.
+	if pick.Stage == detect.Initial {
+		for _, id := range pick.Events {
+			if e := a.byID[id]; e != nil && e.Kind == event.AuthOK {
+				in.Event, in.Time = id, e.Time
+				break
+			}
+		}
+	}
 	if !seen {
 		in.Summary = "no initial-access finding came first; the earliest sign was: " + pick.Summary
 	}

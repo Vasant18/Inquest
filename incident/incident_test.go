@@ -53,13 +53,26 @@ func TestAnAttackAcrossTwoHostsIsOneIncident(t *testing.T) {
 }
 
 func TestOnsetAndInitialAccess(t *testing.T) {
-	inc, _, _ := theIncident(t)
+	b := newTB(t)
+	baseline(b)
+	intrusion(b)
+	res, _ := b.assemble()
+	inc := res.Incidents[0]
 	if inc.Onset != t0.Add(h(30)) {
 		t.Fatalf("the onset is the first failed login: %v", inc.Onset)
 	}
 	in := inc.Initial
-	if !in.Seen || in.Rule != "brute-force-then-login" || in.Host != "web1" || in.Time != t0.Add(h(30)) || in.Event != "e"+inc.Initial.Event[1:] {
+	if !in.Seen || in.Rule != "brute-force-then-login" || in.Host != "web1" {
 		t.Fatalf("%+v", in)
+	}
+	var login *event.Event
+	for i := range b.evs {
+		if b.evs[i].ID == in.Event {
+			login = &b.evs[i]
+		}
+	}
+	if login == nil || login.Kind != event.AuthOK || login.User != "deploy" || in.Time != login.Time || !in.Time.After(inc.Onset) {
+		t.Fatalf("a guessing run got in at the login that worked, not at its first guess: %+v", in)
 	}
 }
 
