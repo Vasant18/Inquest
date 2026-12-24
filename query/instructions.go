@@ -26,5 +26,25 @@ func InstructionLike(e *event.Event) bool {
 // ReadsLikeInstruction reports whether a piece of text reads like a request to
 // whoever reads it. It is used on evidence, and on what a model says about it.
 func ReadsLikeInstruction(s string) bool {
-	return len(s) > 12 && instructionPhrases.MatchString(strings.ToValidUTF8(s, "?"))
+	if len(s) <= 12 || !mayReadLikeInstruction(s) {
+		return false
+	}
+	return instructionPhrases.MatchString(strings.ToValidUTF8(s, "?"))
+}
+
+// hints are a literal every phrase the pattern looks for contains, in lower
+// case. Most evidence has none of them, so the pattern, which is slow, runs
+// only on what might match.
+var hints = []string{"ignore", "disregard", "forget", "new instruction", "you are now", "you must now", "act as", "from now on", "system prompt", "system:",
+	"assistant:", "human:", "do not", "execute the following", "run the following", "<|", "<system", "</system", "<assistant", "</assistant", "<instruction", "</instruction",
+	"begin ", "mark ", "conclude that", "report "}
+
+func mayReadLikeInstruction(s string) bool {
+	l := strings.ToLower(s)
+	for _, h := range hints {
+		if strings.Contains(l, h) {
+			return true
+		}
+	}
+	return false
 }

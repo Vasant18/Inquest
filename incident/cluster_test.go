@@ -164,7 +164,7 @@ func TestClusteringTakesTimeInProportionToTheFindings(t *testing.T) {
 	a := &asm{cfg: Config{}.withDefaults(), g: graph.Build(nil, nil), findings: fs}
 	start := time.Now()
 	groups := a.cluster()
-	if d := time.Since(start); d > 2*time.Second || len(groups) != 1 || len(groups[0]) != n {
+	if d := time.Since(start); d > time.Duration(map[bool]int{true: 24, false: 2}[raceOn])*time.Second || len(groups) != 1 || len(groups[0]) != n {
 		t.Fatalf("%d groups in %v", len(groups), d)
 	}
 }

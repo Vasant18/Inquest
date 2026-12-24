@@ -61,7 +61,7 @@ func TestEveryRuleIsBoundedOnAHostileLog(t *testing.T) {
 	start := time.Now()
 	r := newStressRun(evs)
 	t.Logf("%d events, graph and baseline %v", len(evs), time.Since(start).Round(time.Millisecond))
-	limit := 3 * time.Second
+	limit := budget(3 * time.Second)
 	if os.Getenv("INQUEST_SLOW_CHECKS") != "" {
 		limit = time.Hour
 	}
@@ -120,7 +120,7 @@ func TestArchiveAndUploadIsBoundedOnAHostileLog(t *testing.T) {
 	fs := r.archiveAndUpload()
 	d := time.Since(start)
 	t.Logf("%d events, %d findings, %v", len(evs), len(fs), d.Round(time.Millisecond))
-	if d > 5*time.Second {
+	if d > budget(5*time.Second) {
 		t.Fatalf("the rule took %v", d)
 	}
 	limited := false
@@ -138,6 +138,14 @@ func timedRule(t *testing.T, evs []event.Event, rule func(*run) []Finding) ([]Fi
 	start := time.Now()
 	fs := rule(r)
 	return fs, time.Since(start)
+}
+
+// budget widens a time limit when the race detector is on.
+func budget(d time.Duration) time.Duration {
+	if raceOn {
+		return 12 * d
+	}
+	return d
 }
 
 func scale(full, short int) int {
@@ -173,7 +181,7 @@ func TestBruteForceIsBoundedOnManyBurstsAndLogins(t *testing.T) {
 	}
 	fs, d := timedRule(t, evs, (*run).bruteForce)
 	t.Logf("%d events, %d findings, %v", len(evs), len(fs), d.Round(time.Millisecond))
-	if d > 3*time.Second || len(fs) != 3*bursts {
+	if d > budget(3*time.Second) || len(fs) != 3*bursts {
 		t.Fatalf("brute-force-then-login took %v and gave %d findings", d, len(fs))
 	}
 }
@@ -196,7 +204,7 @@ func TestDownloadAndRunIsBoundedOnManyDownloads(t *testing.T) {
 	}
 	fs, d := timedRule(t, evs, (*run).downloadAndRun)
 	t.Logf("%d events, %d findings, %v", len(evs), len(fs), d.Round(time.Millisecond))
-	if d > 3*time.Second || len(fs) != 0 {
+	if d > budget(3*time.Second) || len(fs) != 0 {
 		t.Fatalf("download-and-run took %v", d)
 	}
 }
@@ -218,7 +226,7 @@ func TestMassFileChangeIsBoundedWhenTheThresholdKeepsFlipping(t *testing.T) {
 	}
 	fs, d := timedRule(t, evs, (*run).massFileChange)
 	t.Logf("%d events, %d findings, %v", len(evs), len(fs), d.Round(time.Millisecond))
-	if d > 3*time.Second {
+	if d > budget(3*time.Second) {
 		t.Fatalf("mass-file-change took %v", d)
 	}
 	limited := 0

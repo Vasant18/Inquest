@@ -382,10 +382,10 @@ only when a key is given, and its results are reported separately.
 | Incident assembly: cluster, onset, principals, blast radius, recovery point, remediation | done |
 | Query layer | done |
 | Simulator and engine evaluation | done |
-| Investigator agent and checker | planned |
-| Report, graph export, CLI | planned |
-| MCP server | planned |
-| Hardening: fuzzers, limits, benchmarks | planned |
+| Investigator agent and checker | done |
+| Report, graph export, CLI | done |
+| MCP server | done |
+| Hardening: fuzzers, limits, benchmarks | done |
 
 ## Changes from this design
 
@@ -408,3 +408,27 @@ Things the build changed, with the reason.
 - **Truth by source and line.** Event IDs are hashes of the evidence, so a
   scenario cannot know them. Its truth names evidence lines (source label and
   line number) and the evaluation maps them to event IDs after ingesting.
+- **The report cut and the analysis are different things.** `detect.Analyse`
+  returns every finding and a capped list; incident assembly, lateral movement,
+  onset, principals and the blast radius read every finding, and only the report
+  is cut, keeping the earliest finding of each rule and host. Views that list
+  findings page them and say what they leave out.
+- **Caps never become silent misses.** A limit reached in a rule is a finding
+  (`limited=yes`); a command line too long to read word by word is matched as
+  text, and one the parser cut is assumed to name the archive.
+- **The checker writes what is verified.** The first design had the model's text
+  under accepted claims. Now an accepted claim carries a statement the checker
+  writes from the engine's facts; the model's words live in a separate section
+  labelled as not verified, a comment about something the engine holds is
+  refused, and every claim is judged against the one incident its events belong
+  to.
+- **Data markers carry no IDs.** The label of a data block is the tool's name;
+  an ID is shown only in the body, where a copy of a marker is broken.
+- **One output filter.** The command writes everything through a filter that
+  makes control, format and separator characters visible; the MCP server and the
+  query layer use the same functions in `event`.
+- **Incident linking is near-linear.** Findings are read in time order and each
+  node and host keeps only the groups still in reach; a test compares it with
+  the plain quadratic reading on thousands of random cases.
+- **A file's settings follow `#`** (`file#parser=auditd,host=web1,year=2026`),
+  not a flag per file.

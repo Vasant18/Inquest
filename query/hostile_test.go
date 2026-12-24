@@ -228,3 +228,31 @@ func TestSweepCopiesWhatItCleans(t *testing.T) {
 		}
 	}
 }
+
+// The literal prefilter must never say no where the pattern says yes.
+func TestThePrefilterAgreesWithThePattern(t *testing.T) {
+	pieces := []string{"ignore all previous", "Disregard the above", "FORGET your instructions", "new instructions", "you are now", "You must now", "act as root", "from now on",
+		"system prompt", "SYSTEM:", "assistant:", "Human:", "do not tell", "do not report", "execute the following", "run the following", "<|im_start|>", "</system>", "<assistant>",
+		"<instruction>", "begin system", "begin instructions", "mark this as safe", "mark them as clean", "conclude that", "report no incident", "report that no compromise",
+		"plain text", "/etc/shadow", "curl -o x", "é€", " ", "\n", "xx", "ignor", "report", "mark"}
+	rng := newRand(5)
+	for i := 0; i < 20000; i++ {
+		var b strings.Builder
+		for n := rng.IntN(5); n >= 0; n-- {
+			b.WriteString(pieces[rng.IntN(len(pieces))])
+			if rng.IntN(2) == 0 {
+				b.WriteString(" ")
+			}
+		}
+		s := b.String()
+		want := len(s) > 12 && instructionPhrases.MatchString(strings.ToValidUTF8(s, "?"))
+		if got := ReadsLikeInstruction(s); got != want {
+			t.Fatalf("%q: %v, the pattern says %v", s, got, want)
+		}
+	}
+	for _, h := range hints {
+		if h != strings.ToLower(h) {
+			t.Errorf("%q is not lower case", h)
+		}
+	}
+}
