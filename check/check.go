@@ -325,7 +325,16 @@ func (f *facts) initial(c agent.Claim) (statement, why string) {
 			continue
 		}
 		if slices.Contains(c.Events, inc.Initial.Event) {
-			return fmt.Sprintf("the engine's way in for incident %s is event %s, found by the rule %s", inc.ID, inc.Initial.Event, text(inc.Initial.Rule, 80)), ""
+			// The way in must be about the claim's subject, or the subject must be one the attacker controlled.
+			about := false
+			if v, ok := f.event(inc.Initial.Event); ok {
+				about = slices.Contains(v.Nodes, c.Subject)
+			}
+			if s, _ := f.actor(c.Subject); about || s != "" {
+				return fmt.Sprintf("the engine's way in for incident %s is event %s, found by the rule %s, and %s is about it or held as the attacker's", inc.ID, inc.Initial.Event, text(inc.Initial.Rule, 80), text(c.Subject, 160)), ""
+			}
+			seen = append(seen, fmt.Sprintf("incident %s: the way in is event %s, which is not about %s, and the engine does not hold it as the attacker's", inc.ID, inc.Initial.Event, text(c.Subject, 120)))
+			continue
 		}
 		seen = append(seen, fmt.Sprintf("incident %s: the way in is event %s (%s)", inc.ID, inc.Initial.Event, inc.Initial.Rule))
 	}
@@ -362,24 +371,28 @@ func (f *facts) lateral(subject string) (statement, why string) {
 	return "", fmt.Sprintf("the engine did not find an attack reaching %s from another host", text(subject, 160))
 }
 
-// stage is satisfied by a finding of the stage that is about the subject or
-// cites one of the claim's events.
+// stage is satisfied by a finding of the stage that is about the subject: it
+// lists the subject among its entities, or it cites an event that is itself
+// about the subject. A finding about something else, cited by another of the
+// claim's events, does not count, so a statement is never made about the
+// subject on the strength of a finding that is about someone else.
 func (f *facts) stage(c agent.Claim, stage string) (statement, why string) {
-	var ids []string
-	if en, err := f.e.Entity(c.Subject); err == nil {
-		ids = append(ids, en.Findings...)
+	if page, err := f.e.Findings(query.FindingFilter{Entity: c.Subject, Stage: stage, Limit: 1}); err == nil && len(page.Findings) > 0 {
+		fd := page.Findings[0]
+		return fmt.Sprintf("the engine's finding %s (%s) is about %s", fd.ID, text(fd.Rule, 80), text(c.Subject, 160)), ""
 	}
 	for _, id := range c.Events {
-		if v, ok := f.event(id); ok {
-			ids = append(ids, v.Findings...)
+		v, ok := f.event(id)
+		if !ok || !slices.Contains(v.Nodes, c.Subject) {
+			continue
+		}
+		for _, fid := range v.Findings {
+			if fd, err := f.e.Finding(fid); err == nil && fd.Stage == stage {
+				return fmt.Sprintf("the engine's finding %s (%s) cites an event about %s", fd.ID, text(fd.Rule, 80), text(c.Subject, 160)), ""
+			}
 		}
 	}
-	for _, id := range slices.Compact(slices.Sorted(slices.Values(ids))) {
-		if fd, err := f.e.Finding(id); err == nil && fd.Stage == stage {
-			return fmt.Sprintf("the engine's finding %s (%s) is about %s", fd.ID, text(fd.Rule, 80), text(c.Subject, 160)), ""
-		}
-	}
-	return "", fmt.Sprintf("no finding of the %s stage is about %s or cites these events; if no rule covers it, the kind is \"other\"", stage, text(c.Subject, 160))
+	return "", fmt.Sprintf("no finding of the %s stage is about %s, or cites an event that is; if no rule covers it, the kind is \"other\"", stage, text(c.Subject, 160))
 }
 
 // recovery accepts the engine's snapshot, or an earlier one the backup system

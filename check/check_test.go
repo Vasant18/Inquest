@@ -418,3 +418,122 @@ func TestACaseWithNoIncidentHoldsNobodyAsAnAttacker(t *testing.T) {
 		t.Errorf("even when the engine agrees, the model's clearing words are not shown as verified: %+v", r.Summary)
 	}
 }
+
+func adminLoginID(t *testing.T, e *query.Engine) string {
+	t.Helper()
+	p, _ := e.Events(query.EventFilter{Kinds: []string{"auth.ok"}, User: "admin", Limit: 1})
+	if len(p.Events) == 0 {
+		t.Fatal("no admin login")
+	}
+	return p.Events[0].ID
+}
+
+// A claim about A may cite one event about A and another whose finding is about
+// B; the finding is B's, and the claim must not be accepted on the strength of it.
+func TestAStageIsTiedToTheSubjectNotToAnyCitedEvent(t *testing.T) {
+	e := theCase(t)
+	k := learn(t, e)
+	admin := adminLoginID(t, e)
+	for _, kind := range []string{"persistence", "exfiltration"} {
+		o := one(t, judge(e, claim(kind, "user:admin@web1", "admin did it", admin, k.cronWrite)))
+		if o.Status != Rejected || o.Statement != "" || !strings.Contains(strings.Join(o.Reasons, "|"), "stage is about user:admin@web1") {
+			t.Errorf("%s: %+v", kind, o)
+		}
+	}
+	// The same claim about the file the finding is about is accepted, on the finding about it.
+	o := one(t, judge(e, claim("persistence", "file:web1:/etc/cron.d/miner", "a cron entry", k.cronWrite)))
+	if o.Status != Accepted || !strings.Contains(o.Statement, "is about file:web1:/etc/cron.d/miner") {
+		t.Errorf("%+v", o)
+	}
+	// A node a cited event is about, which the finding's cut entity list does not hold, is accepted on the event:
+	// the mass rename on db1 touches 120 file nodes and its finding lists 40.
+	late := "file:db1:/srv/data/f059.db"
+	p, _ := e.Events(query.EventFilter{PathPrefix: "/srv/data/f059.db", Limit: 1})
+	if len(p.Events) == 0 {
+		t.Fatal("no rename of f059")
+	}
+	if fs, _ := e.Findings(query.FindingFilter{Entity: late, Stage: "impact", Limit: 1}); len(fs.Findings) != 0 {
+		t.Fatalf("%s is in the finding's entities after all", late)
+	}
+	f := &facts{e: e, events: map[string]*query.EventView{}}
+	s, why := f.stage(claim("x", late, "x", p.Events[0].ID), "impact")
+	if why != "" || !strings.Contains(s, "cites an event about "+late) {
+		t.Errorf("%q %q", s, why)
+	}
+	// The same event, named for a subject it is not about, is not enough.
+	if s, why := f.stage(claim("x", "user:admin@web1", "x", p.Events[0].ID), "impact"); why == "" {
+		t.Errorf("%q", s)
+	}
+	// And naming A while citing the event about B alone fails earlier, because no cited event is about A.
+	if o := one(t, judge(e, claim("persistence", "user:admin@web1", "x", k.cronWrite))); o.Status != Rejected || !strings.Contains(o.Reasons[0], "none of the cited events is about") {
+		t.Errorf("%+v", o)
+	}
+}
+
+func TestStageReadsOnlyFindingsAboutTheSubject(t *testing.T) {
+	e := theCase(t)
+	k := learn(t, e)
+	admin := adminLoginID(t, e)
+	f := &facts{e: e, events: map[string]*query.EventView{}}
+	// Execution findings exist, about the attacker's processes and files, and cite events other than the admin's login.
+	c := claim("persistence", "user:admin@web1", "x", admin, k.minerCreate, k.cronWrite)
+	for _, stage := range []string{"execution", "persistence", "credential-access"} {
+		if s, why := f.stage(c, stage); why == "" {
+			t.Errorf("%s: a finding about someone else was taken for one about the admin: %q", stage, s)
+		}
+	}
+	// The miner file's own findings are about it.
+	if s, why := f.stage(claim("x", "file:web1:/tmp/.x/miner", "x", k.minerCreate), "execution"); why != "" || !strings.Contains(s, "is about file:web1:/tmp/.x/miner") {
+		t.Errorf("%q %q", s, why)
+	}
+}
+
+func TestTheWayInMustBeAboutTheSubjectOrHeldAsTheAttackers(t *testing.T) {
+	e := theCase(t)
+	k := learn(t, e)
+	admin := adminLoginID(t, e)
+	// Cited with another event that is about the admin, the way in is still not about the admin.
+	o := one(t, judge(e, claim("initial_access", "user:admin@web1", "admin got in", admin, k.initial)))
+	if o.Status != Rejected || o.Statement != "" || !strings.Contains(strings.Join(o.Reasons, "|"), "is not about user:admin@web1") {
+		t.Errorf("%+v", o)
+	}
+	for name, subject := range map[string]string{"about the login": "user:deploy@web1", "an address in it": "ip:198.51.100.7", "a host in it": "host:web1"} {
+		o := one(t, judge(e, claim("initial_access", subject, "x", k.initial)))
+		if o.Status != Accepted || !strings.Contains(o.Statement, "is about it or held as the attacker's") {
+			t.Errorf("%s: %+v", name, o)
+		}
+	}
+	// A principal the engine holds, though not named in the login's nodes, is accepted on that.
+	inc, _ := e.Incident(e.Incidents()[0].ID)
+	ev, _ := e.Event(inc.Initial.Event)
+	for _, u := range inc.Principals.Users {
+		if slices.Contains(ev.Nodes, u) {
+			continue
+		}
+		// The subject must also be mentioned by a cited event: add one about it.
+		p, _ := e.Events(query.EventFilter{Node: u, Limit: 1})
+		if len(p.Events) == 0 {
+			continue
+		}
+		o := one(t, judge(e, claim("initial_access", u, "x", k.initial, p.Events[0].ID)))
+		if o.Status != Accepted {
+			t.Errorf("%s: %+v", u, o)
+		}
+		return
+	}
+	t.Skip("every principal is named in the login")
+}
+
+func TestStatementsAboutAnActorOrAHostAreAboutTheSubjectOnly(t *testing.T) {
+	e := theCase(t)
+	k := learn(t, e)
+	// An actor claim may cite an event whose finding is about something else; the statement is about the actor, from the engine's list of actors.
+	o := one(t, judge(e, claim("actor", "user:deploy@web1", "x", k.initial, k.cronWrite)))
+	if o.Status != Accepted || strings.Contains(o.Statement, "persistence") || !strings.Contains(o.Statement, "user:deploy@web1 is held by the engine") {
+		t.Errorf("%+v", o)
+	}
+	o = one(t, judge(e, claim("affected", "file:web1:/etc/shadow", "x", k.shadowRead, k.cronWrite)))
+	if o.Status != Accepted || strings.Contains(o.Statement, "persistence") || !strings.Contains(o.Statement, "file:web1:/etc/shadow") {
+		t.Errorf("%+v", o)
+	}
+}

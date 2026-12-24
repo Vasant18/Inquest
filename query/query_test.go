@@ -819,3 +819,37 @@ func TestManyIncomingLinksAreCutToo(t *testing.T) {
 		t.Fatalf("%d in, %d more, %d events", len(f.In), f.More, f.Events)
 	}
 }
+
+func TestFindingsCanBeFilteredByStage(t *testing.T) {
+	e := engine(t)
+	all, _ := e.Findings(FindingFilter{Limit: MaxFindings})
+	stages := map[string]int{}
+	for _, f := range all.Findings {
+		stages[f.Stage]++
+	}
+	if len(stages) < 3 {
+		t.Fatalf("the fixture has %v", stages)
+	}
+	for stage, n := range stages {
+		p, err := e.Findings(FindingFilter{Stage: stage, Limit: MaxFindings})
+		if err != nil || p.Total != n || len(p.Findings) != n {
+			t.Errorf("%s: %d, want %d: %v", stage, p.Total, n, err)
+		}
+		for _, f := range p.Findings {
+			if f.Stage != stage {
+				t.Errorf("%s: %s", stage, f.Stage)
+			}
+		}
+	}
+	if p, _ := e.Findings(FindingFilter{Stage: "no-such-stage"}); p.Total != 0 {
+		t.Error("an unknown stage matches nothing")
+	}
+	// With a stage and an entity, only findings of that stage about that entity.
+	p, _ := e.Findings(FindingFilter{Entity: "file:web1:/etc/cron.d/miner", Stage: "persistence"})
+	if p.Total != 1 || p.Findings[0].Stage != "persistence" {
+		t.Errorf("%+v", p)
+	}
+	if q, _ := e.Findings(FindingFilter{Entity: "file:web1:/etc/cron.d/miner", Stage: "execution"}); q.Total != 0 {
+		t.Errorf("%+v", q)
+	}
+}

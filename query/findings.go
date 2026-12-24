@@ -38,6 +38,8 @@ type FindingFilter struct {
 	Host     string
 	Entity   string
 	Incident string
+	// Stage is "exfiltration", "persistence", "initial-access" and so on.
+	Stage string
 	// MinSeverity is "low", "medium", "high" or "critical".
 	MinSeverity string
 	// Limit is how many to list, strongest first; the page says how many it left out.
@@ -103,7 +105,7 @@ func (e *Engine) qFindings(f FindingFilter) (FindingPage, error) {
 	if err != nil {
 		return FindingPage{}, err
 	}
-	filtered := f.Rule != "" || f.Host != "" || f.Entity != "" || f.Incident != "" || f.MinSeverity != ""
+	filtered := f.Rule != "" || f.Host != "" || f.Entity != "" || f.Incident != "" || f.MinSeverity != "" || f.Stage != ""
 	pool := e.findings
 	if f.Entity != "" {
 		pool = nil
@@ -118,6 +120,7 @@ func (e *Engine) qFindings(f FindingFilter) (FindingPage, error) {
 		switch {
 		case f.Rule != "" && fd.Rule != f.Rule:
 		case f.Host != "" && fd.Host != f.Host:
+		case f.Stage != "" && string(fd.Stage) != f.Stage:
 		case fd.Severity < min:
 		case f.Incident != "" && e.incidentOf[fd.ID] != f.Incident:
 		default:

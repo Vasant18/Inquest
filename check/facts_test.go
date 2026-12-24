@@ -13,7 +13,7 @@ var at = time.Date(2026, 3, 2, 6, 0, 0, 0, time.UTC)
 
 func holding(inc incident.Incident) *facts {
 	inc.ID = "INC-1"
-	return &facts{incidents: []incident.Incident{inc}}
+	return &facts{e: query.New(nil, nil, query.Config{}), incidents: []incident.Incident{inc}, events: map[string]*query.EventView{}}
 }
 
 func TestWhoTheEngineHoldsAsTheAttacker(t *testing.T) {
@@ -64,11 +64,15 @@ func TestTheBlastRadiusIsReadRingByRing(t *testing.T) {
 }
 
 func TestAWayInThatWasNotSeenIsNotClaimedAsOne(t *testing.T) {
-	seen := holding(incident.Incident{Initial: incident.Initial{Seen: true, Event: "e1", Rule: "brute-force-then-login"}})
-	if s, why := seen.initial(claim("initial_access", "x", "y", "e0", "e1")); why != "" || !strings.Contains(s, "e1") || !strings.Contains(s, "brute-force-then-login") {
+	seen := holding(incident.Incident{Initial: incident.Initial{Seen: true, Event: "e1", Rule: "brute-force-then-login"}, Principals: incident.Principals{Users: []string{"user:x@h"}}})
+	if s, why := seen.initial(claim("initial_access", "user:x@h", "y", "e0", "e1")); why != "" || !strings.Contains(s, "e1") || !strings.Contains(s, "brute-force-then-login") {
 		t.Errorf("%q %q", s, why)
 	}
-	if _, why := seen.initial(claim("initial_access", "x", "y", "e0")); !strings.Contains(why, "the way in is event e1") {
+	if _, why := seen.initial(claim("initial_access", "user:x@h", "y", "e0")); !strings.Contains(why, "the way in is event e1") {
+		t.Errorf("%q", why)
+	}
+	// Event e1 is not in this case, so the way in is about nobody; a subject that is not the attacker's is refused.
+	if _, why := seen.initial(claim("initial_access", "user:y@h", "y", "e1")); !strings.Contains(why, "which is not about user:y@h") {
 		t.Errorf("%q", why)
 	}
 	unseen := holding(incident.Incident{Initial: incident.Initial{Seen: false, Event: "e1", Summary: "the earliest sign was a miner"}})
