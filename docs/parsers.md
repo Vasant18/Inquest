@@ -63,15 +63,19 @@ they cannot settle.
   command line gets `ambiguous=yes` and no command, no target user and no
   outcome: it is not taken as a clean sudo. Such a line is itself a sign that
   someone shaped the log.
-- **sshd** user names are free text and can contain `from x port n`. sshd
-  writes nothing after the real address except the protocol, so the last
-  address in a failed login is the real one; the user is marked `odd_user=yes`
-  when its text reads like part of a line. After a key's fingerprint comes
-  a certificate's ID, which is free text as well. If an accepted login's user
-  or certificate ID reads like a login, two addresses are possible: the event
-  is marked `ambiguous=yes`, its address is left empty, and the address that
-  was read is kept as `src_claimed`. The PAM failure line is read from its
-  first `logname=` field and takes everything after `user=` as the name.
+- **sshd** user names are free text, and so is a certificate's ID after a
+  key's fingerprint. A login line has exactly one `from address port n`. If
+  the user or the text after the fingerprint reads like another (a " from "
+  and a " port " in it), the line has two possible readings, whatever its
+  outcome: the event is marked `ambiguous=yes`, its address and port are left
+  empty, and the address that was read is kept as `src_claimed`. The user is
+  marked `odd_user=yes`. The same goes for the PAM failure line when the user
+  contains " from ". A line shaped like this is a sign of forgery, so a
+  finding about it can use `src_claimed`, but no rule counts it as evidence
+  of where a login came from. A user text that has only "from" in it still
+  has one reading. The PAM auth failure line is read from its first
+  `logname=` field and takes everything after `user=` as the name. Lines
+  about closed, reset or invalid connections are not read at all.
 - **Paths** in the audit log are cleaned (`/tmp/../etc/shadow` is
   `/etc/shadow`). A name relative to the working directory is joined with the
   `CWD` record. A name used with a directory descriptor other than `AT_FDCWD`

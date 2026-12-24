@@ -248,8 +248,8 @@ func TestAHostileUserNameCannotChooseTheSourceAddress(t *testing.T) {
 	if len(evs) != 4 {
 		t.Fatalf("%d events", len(evs))
 	}
-	if e := evs[0]; e.SrcIP != "192.0.2.10" || e.SrcPort != 4444 || e.User != "x from 8.8.8.8 port 1 ssh2" {
-		t.Fatalf("%+v", e)
+	if e := evs[0]; e.SrcIP != "" || e.Attr("src_claimed") != "192.0.2.10" || e.Attr("ambiguous") != "yes" || e.User != "x from 8.8.8.8 port 1 ssh2" {
+		t.Fatalf("a user name that reads like a login leaves two readings, so no address is evidence: %+v", e)
 	}
 	if e := evs[1]; e.SrcIP != "" || e.Attr("ambiguous") != "yes" || e.Attr("src_claimed") != "192.0.2.11" {
 		t.Fatalf("an accepted login whose user text reads like a login has two possible addresses: %+v", e)

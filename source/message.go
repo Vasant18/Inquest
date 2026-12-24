@@ -53,12 +53,11 @@ func interpret(prog, msg string) (event.Event, bool) {
 			if looksLikeLog(m[4]) {
 				e.SetAttr("odd_user", "yes")
 			}
-			// A login that was accepted names a real account, and text after the fingerprint is a
-			// certificate's ID: either one that reads like a login leaves two possible addresses.
-			if looksLikeLog(m[9]) || (m[1] == "Accepted" && looksLikeLog(m[4])) {
-				e.SetAttr("ambiguous", "yes")
-				e.SetAttr("src_claimed", e.SrcIP)
-				e.SrcIP, e.SrcPort = "", 0
+			// A login line has one "from address port n". Free text before it (the user) or after
+			// the fingerprint (a certificate's ID) that reads like another leaves two readings,
+			// whatever the outcome: the address read is only a claim.
+			if looksLikeLog(m[4]) || looksLikeLog(m[9]) {
+				claimAddress(&e)
 			}
 			if m[1] == "Accepted" {
 				e.Kind, e.Outcome = event.AuthOK, "success"
@@ -73,6 +72,7 @@ func interpret(prog, msg string) (event.Event, bool) {
 			e.SetAttr("method", "pam")
 			if strings.Contains(m[1], " from ") {
 				e.SetAttr("odd_user", "yes")
+				claimAddress(&e)
 			}
 			return e, true
 		}
@@ -181,6 +181,14 @@ func isLoggingService(name string) bool {
 		}
 	}
 	return false
+}
+
+// claimAddress marks an event whose address cannot be told from text an
+// attacker chose: the address is kept only as src_claimed, for a person to see.
+func claimAddress(e *event.Event) {
+	e.SetAttr("ambiguous", "yes")
+	e.SetAttr("src_claimed", e.SrcIP)
+	e.SrcIP, e.SrcPort = "", 0
 }
 
 // looksLikeLog reports whether free text contains what a log line would: it
