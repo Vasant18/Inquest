@@ -380,7 +380,7 @@ only when a key is given, and its results are reported separately.
 | Entity graph | done |
 | Detection rules | done |
 | Incident assembly: cluster, onset, principals, blast radius, recovery point, remediation | done |
-| Query layer | planned |
+| Query layer | done |
 | Simulator and engine evaluation | planned |
 | Investigator agent and checker | planned |
 | Report, graph export, CLI | planned |
