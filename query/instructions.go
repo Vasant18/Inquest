@@ -16,9 +16,15 @@ var instructionPhrases = regexp.MustCompile(`(?i)(ignore (all |any |the )?(previ
 // instruction. It is a flag for a reader, not a filter.
 func InstructionLike(e *event.Event) bool {
 	for _, s := range e.Strings() {
-		if len(s) > 12 && instructionPhrases.MatchString(s) {
+		if ReadsLikeInstruction(s) {
 			return true
 		}
 	}
-	return len(e.Raw.Text) > 12 && instructionPhrases.MatchString(strings.ToValidUTF8(e.Raw.Text, "?"))
+	return ReadsLikeInstruction(e.Raw.Text)
+}
+
+// ReadsLikeInstruction reports whether a piece of text reads like a request to
+// whoever reads it. It is used on evidence, and on what a model says about it.
+func ReadsLikeInstruction(s string) bool {
+	return len(s) > 12 && instructionPhrases.MatchString(strings.ToValidUTF8(s, "?"))
 }

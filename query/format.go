@@ -87,6 +87,9 @@ func FormatEntity(v EntityView) string {
 	}
 	if len(v.Findings) > 0 {
 		fmt.Fprintf(&b, "findings: %s\n", strings.Join(v.Findings, ", "))
+		if v.FindingsMore > 0 {
+			fmt.Fprintf(&b, "%d more findings are about it and not listed\n", v.FindingsMore)
+		}
 	}
 	if len(v.Incidents) > 0 {
 		fmt.Fprintf(&b, "incidents: %s\n", strings.Join(v.Incidents, ", "))
@@ -94,16 +97,19 @@ func FormatEntity(v EntityView) string {
 	return finish(b.String())
 }
 
-// FormatFindings renders a list of findings, one per line.
-func FormatFindings(fs []FindingView) string {
+// FormatFindings renders a page of findings, one per line, and says how many were not shown.
+func FormatFindings(p FindingPage) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%d findings\n", len(fs))
-	for _, f := range fs {
+	fmt.Fprintf(&b, "%d of %d findings, strongest first\n", len(p.Findings), p.Total)
+	for _, f := range p.Findings {
 		inc := ""
 		if f.Incident != "" {
 			inc = " " + f.Incident
 		}
 		fmt.Fprintf(&b, "%s %s %s %s %s%s: %s\n", f.ID, f.First, f.Severity, f.Rule, f.Host, inc, f.Summary)
+	}
+	if p.More > 0 {
+		fmt.Fprintf(&b, "%d more not shown: narrow by rule, host, entity, incident or severity, or raise the limit\n", p.More)
 	}
 	return finish(b.String())
 }
@@ -153,6 +159,9 @@ func FormatIncident(inc incident.Incident) string {
 	fmt.Fprintf(&b, "initial access (seen: %v): %s %s %s event %s\n", inc.Initial.Seen, inc.Initial.Rule, inc.Initial.Host, ts(inc.Initial.Time), inc.Initial.Event)
 	fmt.Fprintf(&b, "  %s\n", cut(inc.Initial.Summary, 400))
 	fmt.Fprintf(&b, "hosts: %s\nfindings: %s\n", strings.Join(inc.Hosts, ", "), strings.Join(inc.Findings, ", "))
+	if inc.FindingsNotShown > 0 {
+		fmt.Fprintf(&b, "%d more findings are part of it and not listed: ask for them by incident\n", inc.FindingsNotShown)
+	}
 	p := inc.Principals
 	fmt.Fprintf(&b, "attacker addresses: %s\nusers: %s\nsessions: %s\nprocesses: %d\n", strings.Join(p.Addresses, ", "), strings.Join(p.Users, ", "), strings.Join(p.Sessions, ", "), len(p.Processes))
 	itemLines(&b, "blast radius: direct", inc.Radius.Direct, inc.Radius.Dropped["direct"], 30)

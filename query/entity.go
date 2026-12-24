@@ -33,9 +33,11 @@ type EntityView struct {
 	Out []Link `json:"out,omitempty"`
 	In  []Link `json:"in,omitempty"`
 	// More says how many links were left out of Out and In.
-	More      int      `json:"more,omitempty"`
-	Findings  []string `json:"findings,omitempty"`
-	Incidents []string `json:"incidents,omitempty"`
+	More     int      `json:"more,omitempty"`
+	Findings []string `json:"findings,omitempty"`
+	// FindingsMore is how many findings about it are not listed.
+	FindingsMore int      `json:"findings_more,omitempty"`
+	Incidents    []string `json:"incidents,omitempty"`
 	// Events is how many events are about this entity.
 	Events int `json:"events"`
 }
@@ -94,16 +96,26 @@ func (e *Engine) qEntity(id string) (EntityView, error) {
 	v.Out, v.In = out, in
 	v.Events = len(e.nodeIndex()[id])
 	incs := map[string]bool{}
-	for _, f := range e.findings {
-		for _, en := range f.Entities {
-			if en == id {
-				v.Findings = append(v.Findings, f.ID)
-				if inc := e.incidentOf[f.ID]; inc != "" {
-					incs[inc] = true
-				}
-				break
-			}
+	about := e.aboutEntity[id]
+	for _, i := range about {
+		if inc := e.incidentOf[e.findings[i].ID]; inc != "" {
+			incs[inc] = true
 		}
+	}
+	// The strongest findings about it are listed; the rest are counted.
+	order := slices.Clone(about)
+	sort.SliceStable(order, func(a, b int) bool {
+		fa, fb := e.findings[order[a]], e.findings[order[b]]
+		if fa.Severity != fb.Severity {
+			return fa.Severity > fb.Severity
+		}
+		return fa.First.Before(fb.First)
+	})
+	if len(order) > MaxEntityFindings {
+		v.FindingsMore, order = len(order)-MaxEntityFindings, order[:MaxEntityFindings]
+	}
+	for _, i := range order {
+		v.Findings = append(v.Findings, e.findings[i].ID)
 	}
 	for inc := range incs {
 		v.Incidents = append(v.Incidents, inc)

@@ -18,7 +18,7 @@ answer is a copy, so a caller cannot change what a later query sees.
 | `Entity(id)` | a graph node, its links in and out (most used first), findings, incidents |
 | `Timeline(id, ...)` | events about one entity |
 | `Find(text, kind, limit)` | entities by part of their name |
-| `Findings(filter)`, `Finding(id)` | rule findings, with up to 20 evidence lines for one |
+| `Findings(filter)`, `Finding(id)` | a page of findings, strongest first (a note that a rule was cut leads), and how many it leaves out; one finding with up to 20 evidence lines. With no filter the page is what a report lists; any filter searches every finding |
 | `Incidents()`, `Incident(id)` | incidents, with radius, recovery points and playbook |
 | `Backups(host)` | snapshots and their verdicts |
 | `Indicator(value, limit)` | indicator-list entries and the events that involve an address, domain, hash or name |
@@ -27,6 +27,10 @@ answer is a copy, so a caller cannot change what a later query sees.
 
 - A page holds 20 events by default and at most 200. A cursor continues a page.
 - An entity shows at most 50 links each way and says how many were left out.
+- A page of findings is 100 by default and at most 500; an incident lists at
+  most 200 of its findings, strong ones first, and an entity 50, each with the
+  count it left out. The engine itself holds every finding: incidents are
+  assembled from all of them, and any finding can be fetched by ID.
 - A rendered answer is at most 24 KB, cut at a line end with a note saying so.
 - Text from evidence is cut at 4 KB (a raw line at 16 KB) and made visible: see below.
 - Bad input (an unknown kind, a time that is not a time, a stale cursor) returns

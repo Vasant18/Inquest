@@ -3,6 +3,7 @@ package query
 import (
 	"fmt"
 	"slices"
+	"sort"
 	"strings"
 
 	"github.com/Vasant18/inquest/detect"
@@ -39,6 +40,17 @@ type FindingFilter struct {
 	Incident string
 	// MinSeverity is "low", "medium", "high" or "critical".
 	MinSeverity string
+	// Limit is how many to list, strongest first; the page says how many it left out.
+	Limit int
+}
+
+// FindingPage is a page of findings, strongest first, and how many were not shown.
+type FindingPage struct {
+	Findings []FindingView `json:"findings"`
+	// Total is how many findings match, over the whole case.
+	Total int `json:"total"`
+	// More is how many matching findings this page does not list.
+	More int `json:"more,omitempty"`
 }
 
 func severityOf(s string) (detect.Severity, error) {
@@ -82,46 +94,74 @@ func (e *Engine) findingView(f detect.Finding, withEvidence bool) FindingView {
 	return v
 }
 
-// Findings lists findings, oldest first.
-func (e *Engine) qFindings(f FindingFilter) ([]FindingView, error) {
+// Findings lists findings, strongest first. With no filter it lists what a
+// report lists (a rule that fired too often is cut, with a note), and says how
+// many findings there are in all; any filter searches every finding. A page
+// says how many matching findings it leaves out.
+func (e *Engine) qFindings(f FindingFilter) (FindingPage, error) {
 	min, err := severityOf(f.MinSeverity)
 	if err != nil {
-		return nil, err
+		return FindingPage{}, err
 	}
-	var out []FindingView
-	for _, fd := range e.findings {
+	filtered := f.Rule != "" || f.Host != "" || f.Entity != "" || f.Incident != "" || f.MinSeverity != ""
+	pool := e.findings
+	if f.Entity != "" {
+		pool = nil
+		for _, i := range e.aboutEntity[f.Entity] {
+			pool = append(pool, e.findings[i])
+		}
+	} else if !filtered {
+		pool = e.reported
+	}
+	var match []detect.Finding
+	for _, fd := range pool {
 		switch {
 		case f.Rule != "" && fd.Rule != f.Rule:
-			continue
 		case f.Host != "" && fd.Host != f.Host:
-			continue
 		case fd.Severity < min:
-			continue
 		case f.Incident != "" && e.incidentOf[fd.ID] != f.Incident:
-			continue
-		case f.Entity != "":
-			found := false
-			for _, n := range fd.Entities {
-				found = found || n == f.Entity
-			}
-			if !found {
-				continue
-			}
+		default:
+			match = append(match, fd)
 		}
-		out = append(out, e.findingView(fd, false))
 	}
-	if out == nil {
-		out = []FindingView{}
+	total := len(match)
+	if !filtered {
+		total = len(e.findings)
 	}
-	return out, nil
+	sort.SliceStable(match, func(i, j int) bool {
+		// A note that a rule was cut leads: what was left out is the first thing to know.
+		if ni, nj := match[i].Attrs["limited"] == "yes", match[j].Attrs["limited"] == "yes"; ni != nj {
+			return ni
+		}
+		if match[i].Severity != match[j].Severity {
+			return match[i].Severity > match[j].Severity
+		}
+		if !match[i].First.Equal(match[j].First) {
+			return match[i].First.Before(match[j].First)
+		}
+		return match[i].ID < match[j].ID
+	})
+	limit := f.Limit
+	switch {
+	case limit <= 0:
+		limit = DefaultFindings
+	case limit > MaxFindings:
+		limit = MaxFindings
+	}
+	if len(match) > limit {
+		match = match[:limit]
+	}
+	page := FindingPage{Findings: []FindingView{}, Total: total, More: max(0, total-len(match))}
+	for _, fd := range match {
+		page.Findings = append(page.Findings, e.findingView(fd, false))
+	}
+	return page, nil
 }
 
 // Finding returns one finding with its evidence.
 func (e *Engine) qFinding(id string) (FindingView, error) {
-	for _, f := range e.findings {
-		if f.ID == id {
-			return e.findingView(f, true), nil
-		}
+	if i, ok := e.byFinding[id]; ok {
+		return e.findingView(e.findings[i], true), nil
 	}
 	return FindingView{}, fmt.Errorf("%w: no finding %q", ErrNotFound, clean(id, 80))
 }
@@ -151,7 +191,7 @@ func (e *Engine) qIncidents() []IncidentBrief {
 func (e *Engine) qIncident(id string) (incident.Incident, error) {
 	for _, inc := range e.result.Incidents {
 		if inc.ID == id {
-			return cloneIncident(inc), nil
+			return e.cloneIncident(inc), nil
 		}
 	}
 	return incident.Incident{}, fmt.Errorf("%w: no incident %q", ErrNotFound, clean(id, 80))
@@ -269,8 +309,16 @@ func baseOf(p string) string {
 
 // cloneIncident copies what a caller could change, so an answer is not the
 // engine's own data.
-func cloneIncident(inc incident.Incident) incident.Incident {
+func (e *Engine) cloneIncident(inc incident.Incident) incident.Incident {
 	inc.Findings, inc.Rules, inc.Hosts = slices.Clone(inc.Findings), slices.Clone(inc.Rules), slices.Clone(inc.Hosts)
+	if len(inc.Findings) > MaxIncidentFindings {
+		// The strong findings are listed first: they are what makes it an incident.
+		sort.SliceStable(inc.Findings, func(i, j int) bool {
+			return e.strong(inc.Findings[i]) && !e.strong(inc.Findings[j])
+		})
+		inc.FindingsNotShown = len(inc.Findings) - MaxIncidentFindings
+		inc.Findings = inc.Findings[:MaxIncidentFindings]
+	}
 	inc.Principals.Users, inc.Principals.Sessions = slices.Clone(inc.Principals.Users), slices.Clone(inc.Principals.Sessions)
 	inc.Principals.Processes, inc.Principals.Addresses = slices.Clone(inc.Principals.Processes), slices.Clone(inc.Principals.Addresses)
 	for _, r := range []*[]incident.Item{&inc.Radius.Direct, &inc.Radius.Reached, &inc.Radius.Exposed} {
@@ -293,4 +341,9 @@ func cloneIncident(inc incident.Incident) incident.Incident {
 		inc.Remediation[i].Events = slices.Clone(inc.Remediation[i].Events)
 	}
 	return inc
+}
+
+func (e *Engine) strong(id string) bool {
+	i, ok := e.byFinding[id]
+	return ok && e.findings[i].Strong()
 }

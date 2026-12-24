@@ -386,13 +386,15 @@ func TestFindingFilters(t *testing.T) {
 	if len(all) < 4 {
 		t.Fatalf("the fixture has %d findings", len(all))
 	}
-	got, err := e.Findings(FindingFilter{})
-	if err != nil || len(got) != len(all) {
-		t.Fatalf("%d, %v", len(got), err)
+	page, err := e.Findings(FindingFilter{})
+	got := page.Findings
+	if err != nil || len(got) != len(all) || page.Total != len(all) || page.More != 0 {
+		t.Fatalf("%d, %+v, %v", len(got), page, err)
 	}
+	rank := map[string]int{"critical": 4, "high": 3, "medium": 2, "low": 1}
 	for i := 1; i < len(got); i++ {
-		if got[i].First < got[i-1].First {
-			t.Fatal("oldest first")
+		if rank[got[i].Severity] > rank[got[i-1].Severity] || rank[got[i].Severity] == rank[got[i-1].Severity] && got[i].First < got[i-1].First {
+			t.Fatal("strongest first, then oldest")
 		}
 	}
 	count := func(keep func(f FindingView) bool) int {
@@ -416,8 +418,9 @@ func TestFindingFilters(t *testing.T) {
 		"by incident": {FindingFilter{Incident: e.Incidents()[0].ID}, func(f FindingView) bool { return f.Incident == e.Incidents()[0].ID }},
 	} {
 		want := count(c.keep)
-		fs, err := e.Findings(c.f)
-		if err != nil || len(fs) != want || want == 0 || want == len(got) && name != "by incident" && name != "by rule" {
+		page, err := e.Findings(c.f)
+		fs := page.Findings
+		if err != nil || len(fs) != want || page.Total != want || want == 0 || want == len(got) && name != "by incident" && name != "by rule" {
 			t.Errorf("%s: %d, want %d (of %d): %v", name, len(fs), want, len(got), err)
 		}
 		for _, f := range fs {
@@ -429,8 +432,8 @@ func TestFindingFilters(t *testing.T) {
 	if _, err := e.Findings(FindingFilter{MinSeverity: "urgent"}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("%v", err)
 	}
-	if fs, err := e.Findings(FindingFilter{Host: "nowhere"}); err != nil || fs == nil || len(fs) != 0 {
-		t.Fatalf("an empty answer is an empty list: %v %v", fs, err)
+	if p, err := e.Findings(FindingFilter{Host: "nowhere"}); err != nil || p.Findings == nil || len(p.Findings) != 0 || p.Total != 0 {
+		t.Fatalf("an empty answer is an empty list: %+v %v", p, err)
 	}
 }
 
@@ -451,7 +454,7 @@ func TestOneFinding(t *testing.T) {
 	if !strings.Contains(text, fd.ID) || !strings.Contains(text, "event ids: "+strings.Join(fd.Events, ",")) {
 		t.Fatalf("%s", text)
 	}
-	if !strings.Contains(FormatFindings([]FindingView{v}), "1 findings") {
+	if !strings.Contains(FormatFindings(FindingPage{Findings: []FindingView{v}, Total: 1}), "1 of 1 findings") {
 		t.Fatal("the list says how many")
 	}
 }
@@ -503,10 +506,10 @@ func TestAnswersDoNotShareDataWithTheEngine(t *testing.T) {
 	if e.Incidents()[0].Hosts[0] == "changed" || e.Incidents()[0].Rules[0] == "changed" {
 		t.Fatal("a caller changed the engine's list")
 	}
-	fs, _ := e.Findings(FindingFilter{})
-	fs[0].Events[0], fs[0].Entities[0] = "changed", "changed"
-	fs2, _ := e.Findings(FindingFilter{})
-	if fs2[0].Events[0] == "changed" || fs2[0].Entities[0] == "changed" {
+	fp, _ := e.Findings(FindingFilter{})
+	fp.Findings[0].Events[0], fp.Findings[0].Entities[0] = "changed", "changed"
+	fp2, _ := e.Findings(FindingFilter{})
+	if fp2.Findings[0].Events[0] == "changed" || fp2.Findings[0].Entities[0] == "changed" {
 		t.Fatal("a caller changed a finding")
 	}
 	p, _ := e.Events(EventFilter{Kinds: []string{"exec"}})
@@ -710,8 +713,8 @@ func TestAWindowIncludesItsEndsAndStaysOnTheHost(t *testing.T) {
 
 func TestFindingsOfNoIncidentAndEvidenceIsCapped(t *testing.T) {
 	e := engine(t)
-	if fs, err := e.Findings(FindingFilter{Incident: "INC-none"}); err != nil || len(fs) != 0 {
-		t.Fatalf("%d, %v", len(fs), err)
+	if p, err := e.Findings(FindingFilter{Incident: "INC-none"}); err != nil || len(p.Findings) != 0 {
+		t.Fatalf("%d, %v", len(p.Findings), err)
 	}
 	for _, fd := range e.AllFindings() {
 		if len(fd.Events) > 25 {

@@ -27,6 +27,12 @@ const (
 	MaxField = 300
 	// MaxLinks bounds the neighbours listed for an entity.
 	MaxLinks = 50
+	// DefaultFindings and MaxFindings bound a page of findings; MaxIncidentFindings and
+	// MaxEntityFindings bound the findings a view of one incident or one entity lists.
+	DefaultFindings     = 100
+	MaxFindings         = 500
+	MaxIncidentFindings = 200
+	MaxEntityFindings   = 50
 )
 
 // Errors a caller can tell apart.
@@ -47,12 +53,16 @@ type Config struct {
 
 // Engine answers questions about one case.
 type Engine struct {
-	events   []event.Event
-	byID     map[string]int
-	hosts    map[string][]string
-	g        *graph.Graph
-	findings []detect.Finding
-	result   incident.Result
+	events []event.Event
+	byID   map[string]int
+	hosts  map[string][]string
+	g      *graph.Graph
+	// findings is every finding, which incidents are assembled from; reported is the capped list a report shows.
+	findings    []detect.Finding
+	reported    []detect.Finding
+	byFinding   map[string]int
+	aboutEntity map[string][]int
+	result      incident.Result
 
 	nodeEvents map[string][]int
 	citedBy    map[string][]string
@@ -70,8 +80,17 @@ func New(events []event.Event, hosts map[string][]string, cfg Config) *Engine {
 		e.byID[evs[i].ID] = i
 	}
 	e.g = graph.Build(evs, hosts)
-	e.findings = detect.Run(detect.Input{Events: evs, Graph: e.g, Config: cfg.Detect})
-	e.result = incident.Assemble(incident.Input{Events: evs, Graph: e.g, Findings: e.findings, Config: cfg.Incident})
+	an := detect.Analyse(detect.Input{Events: evs, Graph: e.g, Config: cfg.Detect})
+	e.findings, e.reported = an.All, an.Reported
+	e.result = incident.Assemble(incident.Input{Events: evs, Graph: e.g, Findings: an.All, Config: cfg.Incident})
+	e.byFinding = make(map[string]int, len(e.findings))
+	e.aboutEntity = map[string][]int{}
+	for i, f := range e.findings {
+		e.byFinding[f.ID] = i
+		for _, n := range f.Entities {
+			e.aboutEntity[n] = append(e.aboutEntity[n], i)
+		}
+	}
 	e.nodeEvents = map[string][]int{}
 	for i := range evs {
 		for _, n := range e.g.NodesOf(evs[i].ID) {
@@ -107,8 +126,12 @@ func (e *Engine) Graph() *graph.Graph { return e.g }
 // Hosts returns the inventory.
 func (e *Engine) Hosts() map[string][]string { return e.hosts }
 
-// AllFindings returns every finding.
+// AllFindings returns every finding, which incidents are assembled from.
 func (e *Engine) AllFindings() []detect.Finding { return e.findings }
+
+// ReportedFindings is the capped list a report shows; a rule that fired too
+// often has one note saying how many it left out.
+func (e *Engine) ReportedFindings() []detect.Finding { return e.reported }
 
 // Result returns the incidents and notices.
 func (e *Engine) Result() incident.Result { return e.result }
@@ -149,6 +172,9 @@ func cut(s string, max int) string { return event.Cut(s, max) }
 func clean(s string, max int) string {
 	return event.Cut(event.Visible(s), max)
 }
+
+// TimeText writes a time the way every view does, so one can be compared with them.
+func TimeText(t time.Time) string { return ts(t) }
 
 func ts(t time.Time) string {
 	if t.IsZero() {

@@ -94,7 +94,7 @@ func everyAnswer(e *Engine) map[string]any {
 	out["find"] = e.Find("e", "", MaxLimit)
 	fs, _ := e.Findings(FindingFilter{})
 	out["findings"] = fs
-	for _, f := range fs {
+	for _, f := range fs.Findings {
 		out["finding "+f.ID], _ = e.Finding(f.ID)
 	}
 	for _, ib := range e.Incidents() {
@@ -153,7 +153,7 @@ func TestNoRenderedAnswerCarriesUnsafeText(t *testing.T) {
 	}
 	fs, _ := e.Findings(FindingFilter{})
 	texts = append(texts, FormatFindings(fs))
-	for _, f := range fs {
+	for _, f := range fs.Findings {
 		one, _ := e.Finding(f.ID)
 		texts = append(texts, FormatFinding(one))
 	}

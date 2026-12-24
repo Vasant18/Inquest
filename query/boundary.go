@@ -37,7 +37,7 @@ func (e *Engine) Find(text, kind string, limit int) []EntityView {
 	return sweep(e.qFind(text, kind, limit))
 }
 
-func (e *Engine) Findings(f FindingFilter) ([]FindingView, error) {
+func (e *Engine) Findings(f FindingFilter) (FindingPage, error) {
 	v, err := e.qFindings(f)
 	return sweep(v), err
 }
