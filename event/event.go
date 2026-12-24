@@ -246,6 +246,31 @@ func Cut(s string, max int) string {
 	return s[:n] + "…[" + itoa(len(s)-n) + " more bytes]"
 }
 
+// Truncated reports whether s ends with the note Cut leaves, and how many
+// bytes it says were left out. A parser cuts a long field, so a reader that
+// needs the whole of it must treat what follows as unknown, not as absent.
+func Truncated(s string) (left int, cut bool) {
+	const tail = " more bytes]"
+	if !strings.HasSuffix(s, tail) {
+		return 0, false
+	}
+	i := strings.LastIndex(s, "…[")
+	if i < 0 {
+		return 0, false
+	}
+	digits := s[i+len("…[") : len(s)-len(tail)]
+	if digits == "" || len(digits) > 12 {
+		return 0, false
+	}
+	for _, c := range digits {
+		if c < '0' || c > '9' {
+			return 0, false
+		}
+		left = left*10 + int(c-'0')
+	}
+	return left, true
+}
+
 func itoa(n int) string {
 	var b [20]byte
 	i := len(b)
