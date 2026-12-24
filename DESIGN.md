@@ -143,8 +143,8 @@ Edges carry the event IDs that created them:
 - `session ─ran→ process`, `process ─spawned→ process`
 - `process ─wrote/read/deleted/renamed→ file`
 - `process ─connected→ ip`, `ip ─resolved-from→ domain`
-- `host ─ssh→ host`, when an outbound connection to port 22 on host A meets
-  a login on host B from A's address within a short window
+- `host ─ssh→ host`, when a login on host B comes from an address that host A
+  owns; a connection to port 22 shortly before it is kept as supporting evidence
 - `user ─became→ user`, for `sudo` and `su`
 
 Process identity uses the start time, so a reused PID is a new node. Without
@@ -367,7 +367,7 @@ only when a key is given, and its results are reported separately.
 |---|---|
 | Events, case directory and verify | done |
 | Parsers (auditd, auth log, journald, Zeek, file events, backups, indicators) | done |
-| Entity graph | planned |
+| Entity graph | done |
 | Detection rules | planned |
 | Incident assembly: cluster, onset, principals, blast radius, recovery point, remediation | planned |
 | Query layer | planned |
