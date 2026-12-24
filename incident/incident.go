@@ -111,20 +111,23 @@ type Radius struct {
 
 // Incident is one attack, as far as the evidence shows it.
 type Incident struct {
-	ID          string
-	Summary     string
-	Severity    detect.Severity
-	Findings    []string
-	Rules       []string
-	First       time.Time
-	Last        time.Time
-	Onset       time.Time
-	Initial     Initial
-	Hosts       []string
-	Principals  Principals
-	Radius      Radius
-	Recovery    []RecoveryPoint
-	Remediation []Step
+	ID       string
+	Summary  string
+	Severity detect.Severity
+	Findings []string
+	// FindingsNotShown is how many of the incident's findings a view left out;
+	// the engine itself always holds all of them.
+	FindingsNotShown int
+	Rules            []string
+	First            time.Time
+	Last             time.Time
+	Onset            time.Time
+	Initial          Initial
+	Hosts            []string
+	Principals       Principals
+	Radius           Radius
+	Recovery         []RecoveryPoint
+	Remediation      []Step
 }
 
 type asm struct {
@@ -213,45 +216,79 @@ func (a *asm) cluster() [][]int {
 			}
 		}
 	}
-	near := func(i, j int, gap time.Duration) bool {
-		x, y := a.findings[i], a.findings[j]
-		if y.First.Before(x.First) {
-			x, y = y, x
-		}
-		return y.First.Sub(x.Last) <= gap
+	// Findings are in time order, so a group of earlier findings that is too
+	// old for this one is too old for every later one. Each node and host keeps
+	// only the groups still in reach, each with the time its latest member
+	// ended: a new finding joins every group it is near, and they become one.
+	type group struct {
+		root int
+		// The latest end of a backup verdict in the group, and of any other finding.
+		backup, other time.Time
 	}
-	// Findings are in time order, so each is compared with the ones before it
-	// that share a node or a host.
-	byNode := map[string][]int{}
-	byHost := map[string][]int{}
+	maxGap := max(a.cfg.Gap, a.cfg.HostGap)
+	end := func(g group) time.Time {
+		if g.backup.After(g.other) {
+			return g.backup
+		}
+		return g.other
+	}
+	later := func(x, y time.Time) time.Time {
+		if x.After(y) {
+			return x
+		}
+		return y
+	}
+	byNode := map[string]group{}
+	byHost := map[string][]group{}
+	hostIdx := map[string][]int{}
 	for i, f := range a.findings {
+		isBackup := f.Rule == "backup-verdict"
+		me := group{root: i}
+		if isBackup {
+			me.backup = f.Last
+		} else {
+			me.other = f.Last
+		}
 		seen := map[string]bool{}
 		for _, n := range f.Entities {
 			if !a.linkable(n) || seen[n] {
 				continue
 			}
 			seen[n] = true
-			for _, j := range byNode[n] {
-				if near(i, j, a.cfg.Gap) {
-					union(i, j)
-				}
+			g, ok := byNode[n]
+			if ok && f.First.Sub(end(g)) <= a.cfg.Gap {
+				union(i, g.root)
+				g.backup, g.other = later(g.backup, me.backup), later(g.other, me.other)
+				g.root = i
+				byNode[n] = g
+			} else {
+				byNode[n] = me
 			}
-			byNode[n] = append(byNode[n], i)
 		}
-		if f.Host != "" {
-			for _, j := range byHost[f.Host] {
-				// The backup system often notices long after the attack, so a verdict on a host joins
-				// whatever happened there within the longer gap.
-				gap := a.cfg.HostGap
-				if f.Rule == "backup-verdict" || a.findings[j].Rule == "backup-verdict" {
-					gap = a.cfg.Gap
-				}
-				if near(i, j, gap) {
-					union(i, j)
-				}
+		if f.Host == "" {
+			continue
+		}
+		hostIdx[f.Host] = append(hostIdx[f.Host], i)
+		merged := me
+		var keep []group
+		for _, g := range byHost[f.Host] {
+			// The backup system often notices long after the attack, so a verdict on a host joins
+			// whatever happened there within the longer gap.
+			near := f.First.Sub(g.other) <= a.cfg.HostGap && !g.other.IsZero()
+			if isBackup {
+				near = f.First.Sub(end(g)) <= a.cfg.Gap
+			} else if !g.backup.IsZero() && f.First.Sub(g.backup) <= a.cfg.Gap {
+				near = true
 			}
-			byHost[f.Host] = append(byHost[f.Host], i)
+			switch {
+			case near:
+				union(i, g.root)
+				merged.backup, merged.other = later(merged.backup, g.backup), later(merged.other, g.other)
+			case f.First.Sub(end(g)) <= maxGap:
+				keep = append(keep, g)
+			}
 		}
+		byHost[f.Host] = append(keep, merged)
 	}
 	// A lateral move joins the attack on the host it came from to the attack on the host it reached.
 	for i, f := range a.findings {
@@ -259,11 +296,13 @@ func (a *asm) cluster() [][]int {
 			continue
 		}
 		from, to := f.Attrs["from"], f.Attrs["to"]
-		for j, g := range a.findings {
-			switch {
-			case g.Host == from && g.Strong() && f.First.Sub(g.Last) <= a.cfg.Gap:
+		for _, j := range hostIdx[from] {
+			if g := a.findings[j]; g.Strong() && f.First.Sub(g.Last) <= a.cfg.Gap {
 				union(i, j)
-			case g.Host == to && !g.First.Before(f.First) && g.First.Sub(f.Last) <= a.cfg.HostGap:
+			}
+		}
+		for _, j := range hostIdx[to] {
+			if g := a.findings[j]; !g.First.Before(f.First) && g.First.Sub(f.Last) <= a.cfg.HostGap {
 				union(i, j)
 			}
 		}

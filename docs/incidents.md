@@ -17,6 +17,10 @@ Two findings are one incident if any of these is true:
 - one is the lateral move that joins an attack on one host to an attack on the
   next.
 
+Linking costs time in proportion to the findings, not their square: findings
+are read in time order, and for each node and host only the groups still in
+reach are kept, so a hundred thousand findings on one host are as cheap as ten.
+
 A group becomes an incident only if it holds at least one strong finding (high
 severity, or medium with a confidence of 0.6 or more). A group of weak findings
 is returned as **notices**: a login from a new address, or a log line that reads
