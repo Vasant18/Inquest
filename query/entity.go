@@ -58,7 +58,7 @@ func (e *Engine) links(edges []*graph.Edge, outgoing bool) []Link {
 		if n, ok := e.g.Node(other); ok {
 			label = n.Label
 		}
-		l := Link{Rel: string(ed.Rel), Other: clean(other, MaxField), OtherLabel: clean(label, MaxField), Count: ed.Count, First: ts(ed.First), Last: ts(ed.Last)}
+		l := Link{Rel: string(ed.Rel), Other: cut(other, MaxField), OtherLabel: cut(label, MaxField), Count: ed.Count, First: ts(ed.First), Last: ts(ed.Last)}
 		for _, id := range ed.Events {
 			if len(l.Events) < 3 {
 				l.Events = append(l.Events, id)
@@ -70,16 +70,16 @@ func (e *Engine) links(edges []*graph.Edge, outgoing bool) []Link {
 }
 
 // Entity describes a graph node: what it is, and what it is connected to.
-func (e *Engine) Entity(id string) (EntityView, error) {
+func (e *Engine) qEntity(id string) (EntityView, error) {
 	n, ok := e.g.Node(id)
 	if !ok {
 		return EntityView{}, fmt.Errorf("%w: no entity %q (an ID looks like user:alice@web1, host:web1, ip:203.0.113.9, process:web1:1303:…, file:web1:/etc/shadow, session:web1:7, domain:example.net)", ErrNotFound, clean(id, 120))
 	}
-	v := EntityView{ID: n.ID, Kind: string(n.Kind), Label: clean(n.Label, MaxField), Host: clean(n.Host, 64), First: ts(n.First), Last: ts(n.Last)}
+	v := EntityView{ID: n.ID, Kind: string(n.Kind), Label: cut(n.Label, MaxField), Host: cut(n.Host, 64), First: ts(n.First), Last: ts(n.Last)}
 	if len(n.Attrs) > 0 {
 		v.Attrs = map[string]string{}
 		for k, val := range n.Attrs {
-			v.Attrs[clean(k, 40)] = clean(val, MaxField)
+			v.Attrs[cut(k, 40)] = cut(val, MaxField)
 		}
 	}
 	out, in := e.links(e.g.Out(id), true), e.links(e.g.In(id), false)
@@ -113,16 +113,16 @@ func (e *Engine) Entity(id string) (EntityView, error) {
 }
 
 // Timeline lists the events about an entity, oldest first.
-func (e *Engine) Timeline(id string, after, before string, limit int, cursor string) (EventPage, error) {
+func (e *Engine) qTimeline(id string, after, before string, limit int, cursor string) (EventPage, error) {
 	if _, ok := e.g.Node(id); !ok {
 		return EventPage{}, fmt.Errorf("%w: no entity %q", ErrNotFound, clean(id, 120))
 	}
-	return e.Events(EventFilter{Node: id, After: after, Before: before, Limit: limit, Cursor: cursor})
+	return e.qEvents(EventFilter{Node: id, After: after, Before: before, Limit: limit, Cursor: cursor})
 }
 
 // Find looks for entities by a piece of their label: a user name, an address, a
 // path. It returns up to limit, shortest labels first.
-func (e *Engine) Find(text, kind string, limit int) []EntityView {
+func (e *Engine) qFind(text, kind string, limit int) []EntityView {
 	text = strings.ToLower(strings.TrimSpace(text))
 	if text == "" {
 		return nil
@@ -148,7 +148,7 @@ func (e *Engine) Find(text, kind string, limit int) []EntityView {
 		if len(out) >= limit {
 			break
 		}
-		out = append(out, EntityView{ID: n.ID, Kind: string(n.Kind), Label: clean(n.Label, MaxField), Host: clean(n.Host, 64), First: ts(n.First), Last: ts(n.Last)})
+		out = append(out, EntityView{ID: n.ID, Kind: string(n.Kind), Label: cut(n.Label, MaxField), Host: cut(n.Host, 64), First: ts(n.First), Last: ts(n.Last)})
 	}
 	return out
 }

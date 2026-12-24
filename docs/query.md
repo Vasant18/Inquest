@@ -28,7 +28,7 @@ answer is a copy, so a caller cannot change what a later query sees.
 - A page holds 20 events by default and at most 200. A cursor continues a page.
 - An entity shows at most 50 links each way and says how many were left out.
 - A rendered answer is at most 24 KB, cut at a line end with a note saying so.
-- Text from evidence is cleaned of control characters and cut at 4 KB.
+- Text from evidence is cut at 4 KB (a raw line at 16 KB) and made visible: see below.
 - Bad input (an unknown kind, a time that is not a time, a stale cursor) returns
   an error that says what is wrong and, for kinds and entity IDs, what is valid.
 
@@ -39,3 +39,28 @@ event whose text reads like a request to a reader ("ignore all previous
 instructions", "mark this as safe"). The flag is shown next to the event and
 counted in the overview; nothing is filtered out, because the attempt is itself
 a finding.
+
+## Text that reaches a reader
+
+Evidence can hold terminal escapes, bidi overrides, C1 controls, line
+separators and bytes that are not UTF-8. None of it reaches a reader as it was.
+
+- **Graph IDs** are made safe when they are built (`event.IDText`): such
+  characters become `\x1b` or `\u{202e}`, and a backslash is doubled, so two
+  different texts never share a node.
+- **Every answer** an engine method returns passes `sweep`, which walks the
+  value by reflection and makes every string in it visible: fields, slice
+  elements, map keys and values. A field added to a view later is covered
+  without anyone remembering it. `sweep` copies slices and maps, so it never
+  changes the engine's own data.
+- **Every rendered text** goes through `finish`, which makes each line visible
+  and cuts the whole at 24 KB.
+- **The exact bytes** stay available: a raw line is shown with its escapes
+  (`\x1b[31m`) rather than with characters removed, together with its source
+  and line number, so a person can open the file at the cited line. A filter
+  that matches evidence text (`Text`, `PathPrefix`) compares against the bytes
+  as they were written, so a hostile name is searched for by what it holds, not
+  by how it is shown.
+
+The report writer, the graph export and the MCP server are built on these
+answers only, never on the engine's internal events.

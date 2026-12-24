@@ -142,8 +142,12 @@ func (e *Engine) Counts() map[string]int {
 	return out
 }
 
+// cut only shortens: what a reader sees is made safe by sweep, at the boundary.
+func cut(s string, max int) string { return event.Cut(s, max) }
+
+// clean makes text safe and short; it is for text that does not pass through sweep, such as an error.
 func clean(s string, max int) string {
-	return event.Cut(event.Printable(s), max)
+	return event.Cut(event.Visible(s), max)
 }
 
 func ts(t time.Time) string {

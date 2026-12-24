@@ -3,6 +3,7 @@ package query
 import (
 	"fmt"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -55,7 +56,7 @@ type EventView struct {
 	Outcome  string            `json:"outcome,omitempty"`
 	Attrs    map[string]string `json:"attrs,omitempty"`
 	// Raw is the line the event came from, with where it was.
-	Raw       string   `json:"raw,omitempty"`
+	Raw       string   `json:"raw,omitempty" query:"raw"`
 	RawSource string   `json:"raw_source,omitempty"`
 	RawLine   int      `json:"raw_line,omitempty"`
 	Nodes     []string `json:"nodes,omitempty"`
@@ -76,28 +77,33 @@ type EventPage struct {
 func (e *Engine) view(i int, full bool) EventView {
 	ev := &e.events[i]
 	v := EventView{
-		ID: ev.ID, Time: ts(ev.Time), Host: clean(ev.Host, 64), Kind: string(ev.Kind), Source: clean(ev.Source, MaxField),
-		User: clean(ev.User, MaxField), UID: clean(ev.UID, 40), AUID: clean(ev.AUID, MaxField), PID: ev.PID, PPID: ev.PPID,
-		Exe: clean(ev.Exe, MaxField), Cmd: clean(ev.Cmd, MaxField), Path: clean(ev.Path, MaxField), NewPath: clean(ev.NewPath, MaxField),
-		SrcIP: clean(ev.SrcIP, 64), SrcPort: ev.SrcPort, DstIP: clean(ev.DstIP, 64), DstPort: ev.DstPort, Proto: clean(ev.Proto, 16),
-		BytesOut: ev.BytesOut, BytesIn: ev.BytesIn, Domain: clean(ev.Domain, MaxField), Outcome: ev.Outcome,
+		ID: ev.ID, Time: ts(ev.Time), Host: cut(ev.Host, 64), Kind: string(ev.Kind), Source: cut(ev.Source, MaxField),
+		User: cut(ev.User, MaxField), UID: cut(ev.UID, 40), AUID: cut(ev.AUID, MaxField), PID: ev.PID, PPID: ev.PPID,
+		Exe: cut(ev.Exe, MaxField), Cmd: cut(ev.Cmd, MaxField), Path: cut(ev.Path, MaxField), NewPath: cut(ev.NewPath, MaxField),
+		SrcIP: cut(ev.SrcIP, 64), SrcPort: ev.SrcPort, DstIP: cut(ev.DstIP, 64), DstPort: ev.DstPort, Proto: cut(ev.Proto, 16),
+		BytesOut: ev.BytesOut, BytesIn: ev.BytesIn, Domain: cut(ev.Domain, MaxField), Outcome: ev.Outcome,
 		Findings: slices.Clone(e.citedBy[ev.ID]),
 	}
 	for _, a := range ev.Answers {
 		if len(v.Answers) < 8 {
-			v.Answers = append(v.Answers, clean(a, MaxField))
+			v.Answers = append(v.Answers, cut(a, MaxField))
 		}
 	}
 	if len(ev.Attrs) > 0 {
 		v.Attrs = map[string]string{}
-		for k, val := range ev.Attrs {
+		keys := make([]string, 0, len(ev.Attrs))
+		for k := range ev.Attrs {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
 			if len(v.Attrs) < 16 {
-				v.Attrs[clean(k, 40)] = clean(val, MaxField)
+				v.Attrs[cut(k, 40)] = cut(ev.Attrs[k], MaxField)
 			}
 		}
 	}
 	if full {
-		v.Raw, v.RawSource, v.RawLine = clean(ev.Raw.Text, MaxRaw), clean(ev.Raw.Source, MaxField), ev.Raw.Line
+		v.Raw, v.RawSource, v.RawLine = cut(ev.Raw.Text, MaxRaw), cut(ev.Raw.Source, MaxField), ev.Raw.Line
 		v.Nodes = slices.Clone(e.g.NodesOf(ev.ID))
 	}
 	if InstructionLike(ev) {
@@ -207,7 +213,7 @@ func domainMatch(ev *event.Event, d string) bool {
 }
 
 // Events lists the events that match, a page at a time, oldest first.
-func (e *Engine) Events(f EventFilter) (EventPage, error) {
+func (e *Engine) qEvents(f EventFilter) (EventPage, error) {
 	match, err := f.compile(e)
 	if err != nil {
 		return EventPage{}, err
@@ -239,7 +245,7 @@ func (e *Engine) Events(f EventFilter) (EventPage, error) {
 }
 
 // Event returns one event in full.
-func (e *Engine) Event(id string) (EventView, error) {
+func (e *Engine) qEvent(id string) (EventView, error) {
 	i, ok := e.byID[id]
 	if !ok {
 		return EventView{}, fmt.Errorf("%w: no event %q", ErrNotFound, clean(id, 60))
@@ -248,13 +254,13 @@ func (e *Engine) Event(id string) (EventView, error) {
 }
 
 // Window returns the events around an event, on the same host.
-func (e *Engine) Window(id string, before, after time.Duration, limit int) (EventPage, error) {
+func (e *Engine) qWindow(id string, before, after time.Duration, limit int) (EventPage, error) {
 	i, ok := e.byID[id]
 	if !ok {
 		return EventPage{}, fmt.Errorf("%w: no event %q", ErrNotFound, clean(id, 60))
 	}
 	c := e.events[i]
-	return e.Events(EventFilter{Host: c.Host, After: ts(c.Time.Add(-before)), Before: ts(c.Time.Add(after + time.Nanosecond)), Limit: limit})
+	return e.qEvents(EventFilter{Host: c.Host, After: ts(c.Time.Add(-before)), Before: ts(c.Time.Add(after + time.Nanosecond)), Limit: limit})
 }
 
 // Brief is a one-line summary of an event.

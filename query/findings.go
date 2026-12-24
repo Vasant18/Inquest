@@ -60,13 +60,13 @@ func severityOf(s string) (detect.Severity, error) {
 func (e *Engine) findingView(f detect.Finding, withEvidence bool) FindingView {
 	v := FindingView{
 		ID: f.ID, Rule: f.Rule, Severity: f.Severity.String(), Stage: string(f.Stage), Technique: f.Technique,
-		Summary: clean(f.Summary, 400), Host: clean(f.Host, 64), First: ts(f.First), Last: ts(f.Last), Confidence: f.Confidence, Count: f.Count,
+		Summary: cut(f.Summary, 400), Host: cut(f.Host, 64), First: ts(f.First), Last: ts(f.Last), Confidence: f.Confidence, Count: f.Count,
 		Entities: slices.Clone(f.Entities), Events: slices.Clone(f.Events), Incident: e.incidentOf[f.ID],
 	}
 	if len(f.Attrs) > 0 {
 		v.Attrs = map[string]string{}
 		for k, val := range f.Attrs {
-			v.Attrs[clean(k, 40)] = clean(val, MaxField)
+			v.Attrs[cut(k, 40)] = cut(val, MaxField)
 		}
 	}
 	if withEvidence {
@@ -83,7 +83,7 @@ func (e *Engine) findingView(f detect.Finding, withEvidence bool) FindingView {
 }
 
 // Findings lists findings, oldest first.
-func (e *Engine) Findings(f FindingFilter) ([]FindingView, error) {
+func (e *Engine) qFindings(f FindingFilter) ([]FindingView, error) {
 	min, err := severityOf(f.MinSeverity)
 	if err != nil {
 		return nil, err
@@ -117,7 +117,7 @@ func (e *Engine) Findings(f FindingFilter) ([]FindingView, error) {
 }
 
 // Finding returns one finding with its evidence.
-func (e *Engine) Finding(id string) (FindingView, error) {
+func (e *Engine) qFinding(id string) (FindingView, error) {
 	for _, f := range e.findings {
 		if f.ID == id {
 			return e.findingView(f, true), nil
@@ -138,17 +138,17 @@ type IncidentBrief struct {
 }
 
 // Incidents lists the incidents.
-func (e *Engine) Incidents() []IncidentBrief {
+func (e *Engine) qIncidents() []IncidentBrief {
 	out := []IncidentBrief{}
 	for _, inc := range e.result.Incidents {
-		out = append(out, IncidentBrief{ID: inc.ID, Summary: clean(inc.Summary, 400), Severity: inc.Severity.String(), Onset: ts(inc.Onset),
+		out = append(out, IncidentBrief{ID: inc.ID, Summary: cut(inc.Summary, 400), Severity: inc.Severity.String(), Onset: ts(inc.Onset),
 			Hosts: slices.Clone(inc.Hosts), Rules: slices.Clone(inc.Rules), Findings: len(inc.Findings)})
 	}
 	return out
 }
 
 // Incident returns one incident in full.
-func (e *Engine) Incident(id string) (incident.Incident, error) {
+func (e *Engine) qIncident(id string) (incident.Incident, error) {
 	for _, inc := range e.result.Incidents {
 		if inc.ID == id {
 			return cloneIncident(inc), nil
@@ -169,15 +169,15 @@ type BackupView struct {
 }
 
 // Backups lists a host's snapshots, oldest first. With no host it lists every host's.
-func (e *Engine) Backups(host string) []BackupView {
+func (e *Engine) qBackups(host string) []BackupView {
 	out := []BackupView{}
 	for i := range e.events {
 		ev := &e.events[i]
 		if ev.Kind != event.BackupSnapshot || (host != "" && ev.Host != host) || ev.Host == "pad" {
 			continue
 		}
-		out = append(out, BackupView{Event: ev.ID, ID: clean(ev.Attr("id"), 80), Host: clean(ev.Host, 64), Asset: clean(ev.Attr("asset"), MaxField),
-			Time: ts(ev.Time), Verdict: ev.Attr("verdict"), Notes: clean(ev.Attr("notes"), MaxField)})
+		out = append(out, BackupView{Event: ev.ID, ID: cut(ev.Attr("id"), 80), Host: cut(ev.Host, 64), Asset: cut(ev.Attr("asset"), MaxField),
+			Time: ts(ev.Time), Verdict: ev.Attr("verdict"), Notes: cut(ev.Attr("notes"), MaxField)})
 	}
 	return out
 }
@@ -194,12 +194,12 @@ type IndicatorView struct {
 
 // Indicator finds the events that involve an address, a domain, a file hash or
 // a file name, and the indicator-list entries that match it.
-func (e *Engine) Indicator(value string, limit int) (IndicatorView, error) {
+func (e *Engine) qIndicator(value string, limit int) (IndicatorView, error) {
 	value = strings.TrimSpace(value)
 	if value == "" || len(value) > 512 {
 		return IndicatorView{}, invalid("an indicator is a value of 1 to 512 characters")
 	}
-	v := IndicatorView{Value: clean(value, MaxField)}
+	v := IndicatorView{Value: cut(value, MaxField)}
 	low := strings.ToLower(strings.TrimSuffix(value, "."))
 	isIP := canonIP(value) != ""
 	if isIP {
@@ -219,7 +219,7 @@ func (e *Engine) Indicator(value string, limit int) (IndicatorView, error) {
 		}
 		iv := ev.Attr("ioc_value")
 		if iv == value || iv == low || (v.Type == "domain" && strings.HasSuffix(low, "."+iv)) {
-			v.Listed = append(v.Listed, fmt.Sprintf("%s %s %s", ev.ID, ev.Attr("ioc_type"), clean(ev.Attr("label"), 80)))
+			v.Listed = append(v.Listed, fmt.Sprintf("%s %s %s", ev.ID, ev.Attr("ioc_type"), cut(ev.Attr("label"), 80)))
 		}
 	}
 	match := func(i int) bool {

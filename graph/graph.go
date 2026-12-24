@@ -236,13 +236,13 @@ func (g *Graph) HostOf(ip string) string {
 
 var idEscaper = strings.NewReplacer("%", "%25", ":", "%3A", "@", "%40")
 
-func esc(s string) string { return idEscaper.Replace(s) }
+func esc(s string) string { return idEscaper.Replace(event.IDText(s)) }
 
 func UserID(host, name string) string { return "user:" + esc(name) + "@" + esc(host) }
-func HostID(host string) string       { return "host:" + host }
-func IPID(ip string) string           { return "ip:" + ip }
-func DomainID(d string) string        { return "domain:" + d }
-func FileID(host, p string) string    { return "file:" + esc(host) + ":" + p }
+func HostID(host string) string       { return "host:" + event.IDText(host) }
+func IPID(ip string) string           { return "ip:" + event.IDText(ip) }
+func DomainID(d string) string        { return "domain:" + event.IDText(d) }
+func FileID(host, p string) string    { return "file:" + esc(host) + ":" + event.IDText(p) }
 func sessionID(host, ses string) string {
 	return "session:" + esc(host) + ":" + esc(ses)
 }

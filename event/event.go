@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -191,6 +192,37 @@ func Printable(s string) string {
 		return r
 	}, strings.ToValidUTF8(s, "?"))
 }
+
+// Visible shows what Printable would hide: control, format, line and
+// paragraph separator characters and invalid bytes become \xNN or \u{NNNN}, so
+// a reader can see them and they cannot drive a terminal or hide text.
+func Visible(s string) string {
+	if isPlain(s) {
+		return s
+	}
+	var b strings.Builder
+	for i := 0; i < len(s); {
+		r, n := utf8.DecodeRuneInString(s[i:])
+		switch {
+		case r == utf8.RuneError && n == 1:
+			fmt.Fprintf(&b, `\x%02x`, s[i])
+		case unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp):
+			if r < 0x100 {
+				fmt.Fprintf(&b, `\x%02x`, r)
+			} else {
+				fmt.Fprintf(&b, `\u{%04x}`, r)
+			}
+		default:
+			b.WriteString(s[i : i+n])
+		}
+		i += n
+	}
+	return b.String()
+}
+
+// IDText is Visible for text inside an identifier: a backslash is doubled too,
+// so two different texts never give the same identifier.
+func IDText(s string) string { return Visible(strings.ReplaceAll(s, `\`, `\\`)) }
 
 func isPlain(s string) bool {
 	for i := 0; i < len(s); i++ {

@@ -42,7 +42,7 @@ func FormatPage(p EventPage) string {
 	if p.Next != "" {
 		fmt.Fprintf(&b, "more: pass cursor %s\n", p.Next)
 	}
-	return Cap(b.String(), MaxText)
+	return finish(b.String())
 }
 
 // FormatEvent renders one event in full.
@@ -59,7 +59,7 @@ func FormatEvent(v EventView) string {
 	if v.Flag != "" {
 		fmt.Fprintf(&b, "note: %s\n", v.Flag)
 	}
-	return Cap(b.String(), MaxText)
+	return finish(b.String())
 }
 
 // FormatEntity renders an entity and its links.
@@ -91,7 +91,7 @@ func FormatEntity(v EntityView) string {
 	if len(v.Incidents) > 0 {
 		fmt.Fprintf(&b, "incidents: %s\n", strings.Join(v.Incidents, ", "))
 	}
-	return Cap(b.String(), MaxText)
+	return finish(b.String())
 }
 
 // FormatFindings renders a list of findings, one per line.
@@ -105,7 +105,7 @@ func FormatFindings(fs []FindingView) string {
 		}
 		fmt.Fprintf(&b, "%s %s %s %s %s%s: %s\n", f.ID, f.First, f.Severity, f.Rule, f.Host, inc, f.Summary)
 	}
-	return Cap(b.String(), MaxText)
+	return finish(b.String())
 }
 
 // FormatFinding renders one finding with its evidence.
@@ -118,7 +118,7 @@ func FormatFinding(f FindingView) string {
 	for _, ev := range f.Evidence {
 		fmt.Fprintf(&b, "  %s\n", ev)
 	}
-	return Cap(b.String(), MaxText)
+	return finish(b.String())
 }
 
 // FormatIncidents renders the list of incidents.
@@ -128,7 +128,7 @@ func FormatIncidents(is []IncidentBrief) string {
 	for _, i := range is {
 		fmt.Fprintf(&b, "%s %s %s onset %s hosts %s: %s\n", i.ID, i.Severity, strings.Join(i.Rules, ","), i.Onset, strings.Join(i.Hosts, ","), i.Summary)
 	}
-	return Cap(b.String(), MaxText)
+	return finish(b.String())
 }
 
 func itemLines(b *strings.Builder, title string, items []incident.Item, dropped int, max int) {
@@ -138,7 +138,7 @@ func itemLines(b *strings.Builder, title string, items []incident.Item, dropped 
 			fmt.Fprintf(b, "  and %d more\n", len(items)-max)
 			break
 		}
-		fmt.Fprintf(b, "  %s %s %s: %s\n", it.Node, it.First.Format("15:04:05"), it.Last.Format("15:04:05"), clean(it.What, MaxField))
+		fmt.Fprintf(b, "  %s %s %s: %s\n", it.Node, it.First.Format("15:04:05"), it.Last.Format("15:04:05"), cut(it.What, MaxField))
 	}
 	if dropped > 0 {
 		fmt.Fprintf(b, "  %d more were left out\n", dropped)
@@ -148,10 +148,10 @@ func itemLines(b *strings.Builder, title string, items []incident.Item, dropped 
 // FormatIncident renders an incident: when and how, who and what, and what to do.
 func FormatIncident(inc incident.Incident) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s %s\n%s\n", inc.ID, inc.Severity, clean(inc.Summary, 400))
+	fmt.Fprintf(&b, "%s %s\n%s\n", inc.ID, inc.Severity, cut(inc.Summary, 400))
 	fmt.Fprintf(&b, "onset %s; %s .. %s\n", ts(inc.Onset), ts(inc.First), ts(inc.Last))
 	fmt.Fprintf(&b, "initial access (seen: %v): %s %s %s event %s\n", inc.Initial.Seen, inc.Initial.Rule, inc.Initial.Host, ts(inc.Initial.Time), inc.Initial.Event)
-	fmt.Fprintf(&b, "  %s\n", clean(inc.Initial.Summary, 400))
+	fmt.Fprintf(&b, "  %s\n", cut(inc.Initial.Summary, 400))
 	fmt.Fprintf(&b, "hosts: %s\nfindings: %s\n", strings.Join(inc.Hosts, ", "), strings.Join(inc.Findings, ", "))
 	p := inc.Principals
 	fmt.Fprintf(&b, "attacker addresses: %s\nusers: %s\nsessions: %s\nprocesses: %d\n", strings.Join(p.Addresses, ", "), strings.Join(p.Users, ", "), strings.Join(p.Sessions, ", "), len(p.Processes))
@@ -161,19 +161,19 @@ func FormatIncident(inc incident.Incident) string {
 	b.WriteString("recovery points\n")
 	for _, rp := range inc.Recovery {
 		if rp.Rebuild {
-			fmt.Fprintf(&b, "  %s %s: REBUILD, %s\n", rp.Host, rp.Asset, clean(rp.Reason, MaxField))
+			fmt.Fprintf(&b, "  %s %s: REBUILD, %s\n", rp.Host, rp.Asset, cut(rp.Reason, MaxField))
 			continue
 		}
-		fmt.Fprintf(&b, "  %s %s: snapshot %s at %s (%s); onset %s\n", rp.Host, rp.Asset, rp.Snapshot, ts(rp.Time), clean(rp.Reason, MaxField), ts(rp.Onset))
+		fmt.Fprintf(&b, "  %s %s: snapshot %s at %s (%s); onset %s\n", rp.Host, rp.Asset, rp.Snapshot, ts(rp.Time), cut(rp.Reason, MaxField), ts(rp.Onset))
 		for _, r := range rp.Rejected {
-			fmt.Fprintf(&b, "    not used: %s\n", clean(r, MaxField))
+			fmt.Fprintf(&b, "    not used: %s\n", cut(r, MaxField))
 		}
 	}
 	b.WriteString("playbook\n")
 	for _, st := range inc.Remediation {
-		fmt.Fprintf(&b, "  %d. [%s] %s  (%s)\n", st.Order, st.Phase, st.Action, clean(st.Why, 200))
+		fmt.Fprintf(&b, "  %d. [%s] %s  (%s)\n", st.Order, st.Phase, st.Action, cut(st.Why, 200))
 	}
-	return Cap(b.String(), MaxText)
+	return finish(b.String())
 }
 
 // FormatBackups renders snapshots.
@@ -183,7 +183,7 @@ func FormatBackups(bs []BackupView) string {
 	for _, s := range bs {
 		fmt.Fprintf(&b, "%s %s %s %s %s verdict=%s %s\n", s.Event, s.Host, s.Asset, s.ID, s.Time, s.Verdict, s.Notes)
 	}
-	return Cap(b.String(), MaxText)
+	return finish(b.String())
 }
 
 // FormatIndicator renders what the case says about an indicator.
@@ -197,7 +197,7 @@ func FormatIndicator(v IndicatorView) string {
 		fmt.Fprintf(&b, "listed: %s\n", l)
 	}
 	b.WriteString(FormatPage(v.Events))
-	return Cap(b.String(), MaxText)
+	return finish(b.String())
 }
 
 // Overview is the first thing to read about a case.
@@ -214,9 +214,9 @@ type Overview struct {
 }
 
 // Overview summarises the case.
-func (e *Engine) Overview() Overview {
+func (e *Engine) qOverview() Overview {
 	f, l := e.Span()
-	o := Overview{First: ts(f), Last: ts(l), Events: len(e.events), Kinds: e.Counts(), Findings: map[string]int{}, Incidents: e.Incidents(), Notices: len(e.result.Notices), Flagged: len(e.flagged)}
+	o := Overview{First: ts(f), Last: ts(l), Events: len(e.events), Kinds: e.Counts(), Findings: map[string]int{}, Incidents: e.qIncidents(), Notices: len(e.result.Notices), Flagged: len(e.flagged)}
 	for h := range e.hosts {
 		o.Hosts = append(o.Hosts, h)
 	}
@@ -244,5 +244,5 @@ func FormatOverview(o Overview) string {
 		fmt.Fprintf(&b, "events whose text reads like an instruction: %d\n", o.Flagged)
 	}
 	b.WriteString(FormatIncidents(o.Incidents))
-	return Cap(b.String(), MaxText)
+	return finish(b.String())
 }
