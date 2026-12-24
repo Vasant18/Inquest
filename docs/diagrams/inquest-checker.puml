@@ -1,0 +1,109 @@
+@startuml inquest-checker
+' <style dossier>
+skinparam backgroundColor #e4ebe5
+skinparam defaultFontName Georgia
+skinparam defaultFontColor #1c2a25
+skinparam shadowing false
+skinparam roundCorner 0
+skinparam ArrowColor #a63a32
+skinparam ArrowFontColor #1c2a25
+skinparam TitleFontColor #1c2a25
+skinparam SequenceLifeLineBorderColor #a63a32
+skinparam SequenceGroupBorderColor #1c6b84
+skinparam SequenceGroupBackgroundColor #e4ebe5
+skinparam SequenceGroupHeaderFontColor #1c2a25
+skinparam NoteBackgroundColor #fffdf6
+skinparam NoteBorderColor #1c6b84
+skinparam participantBackgroundColor #fffdf6
+skinparam participantBorderColor #1c6b84
+skinparam participantFontColor #1c2a25
+skinparam actorBackgroundColor #fffdf6
+skinparam actorBorderColor #1c6b84
+skinparam actorFontColor #1c2a25
+skinparam componentBackgroundColor #fffdf6
+skinparam componentBorderColor #1c6b84
+skinparam componentFontColor #1c2a25
+skinparam nodeBackgroundColor #fffdf6
+skinparam nodeBorderColor #1c6b84
+skinparam nodeFontColor #1c2a25
+skinparam packageBackgroundColor #e4ebe5
+skinparam packageBorderColor #1c6b84
+skinparam packageFontColor #1c2a25
+skinparam rectangleBackgroundColor #fffdf6
+skinparam rectangleBorderColor #1c6b84
+skinparam rectangleFontColor #1c2a25
+skinparam classBackgroundColor #fffdf6
+skinparam classBorderColor #1c6b84
+skinparam classFontColor #1c2a25
+skinparam stateBackgroundColor #fffdf6
+skinparam stateBorderColor #1c6b84
+skinparam stateFontColor #1c2a25
+skinparam activityBackgroundColor #fffdf6
+skinparam activityBorderColor #1c6b84
+skinparam activityFontColor #1c2a25
+skinparam databaseBackgroundColor #fffdf6
+skinparam databaseBorderColor #1c6b84
+skinparam databaseFontColor #1c2a25
+skinparam queueBackgroundColor #fffdf6
+skinparam queueBorderColor #1c6b84
+skinparam queueFontColor #1c2a25
+skinparam collectionsBackgroundColor #fffdf6
+skinparam collectionsBorderColor #1c6b84
+skinparam collectionsFontColor #1c2a25
+skinparam entityBackgroundColor #fffdf6
+skinparam entityBorderColor #1c6b84
+skinparam entityFontColor #1c2a25
+skinparam boundaryBackgroundColor #fffdf6
+skinparam boundaryBorderColor #1c6b84
+skinparam boundaryFontColor #1c2a25
+skinparam controlBackgroundColor #fffdf6
+skinparam controlBorderColor #1c6b84
+skinparam controlFontColor #1c2a25
+skinparam usecaseBackgroundColor #fffdf6
+skinparam usecaseBorderColor #1c6b84
+skinparam usecaseFontColor #1c2a25
+skinparam frameBackgroundColor #e4ebe5
+skinparam frameBorderColor #1c6b84
+skinparam frameFontColor #1c2a25
+skinparam cloudBackgroundColor #fffdf6
+skinparam cloudBorderColor #1c6b84
+skinparam cloudFontColor #1c2a25
+skinparam interfaceBackgroundColor #fffdf6
+skinparam interfaceBorderColor #1c6b84
+skinparam interfaceFontColor #1c2a25
+skinparam partitionBackgroundColor #e4ebe5
+skinparam partitionBorderColor #1c6b84
+skinparam partitionFontColor #1c2a25
+skinparam activityDiamondBackgroundColor #fffdf6
+skinparam activityDiamondBorderColor #1c6b84
+skinparam activityStartColor #1c2a25
+skinparam activityEndColor #1c2a25
+skinparam activityBarColor #1c2a25
+skinparam stateStartColor #1c2a25
+skinparam stateEndColor #1c2a25
+skinparam classAttributeFontColor #1c2a25
+skinparam StereotypeFontColor #1c2a25
+' </style>
+left to right direction
+rectangle "A claim\nkind, subject, words,\nthe events it cites" as claim
+rectangle "Every cited\nevent exists" as g1
+rectangle "A cited event is\nabout the subject" as g2
+rectangle "The words clear\nnothing" as g3
+rectangle "The engine agrees\nfor the one incident\nthe events belong to" as g4
+rectangle "Accepted\nthe checker writes\nthe statement" as ok
+rectangle "Rejected\nnames the event\nthat is missing" as r1
+rectangle "Rejected\nthe evidence is about\nsomething else" as r2
+rectangle "Rejected\nor the words\nare withheld" as r3
+rectangle "Rejected\nwith the engine's\nreason" as r4
+rectangle "The model's own words\nonly ever go under\nthe not-verified section" as nv
+claim --> g1
+g1 --> g2 : yes
+g2 --> g3 : yes
+g3 --> g4 : yes
+g4 --> ok : yes
+g1 -down-> r1 : no
+g2 -down-> r2 : no
+g3 -down-> r3 : no
+g4 -down-> r4 : no
+ok -down-> nv
+@enduml
