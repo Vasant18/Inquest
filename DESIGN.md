@@ -94,6 +94,11 @@ Time is normalised to UTC. Syslog lines carry no year and no zone, so the
 parser takes a year hint and a zone per source, and rolls the year when
 months go backwards (a file that runs from December into January).
 
+`UID` and `AUID` hold what the source wrote: a number in the audit log, a
+name in the auth log. Analysis resolves one to the other across sources; a
+parser never depends on another file. An indicator with no start time is
+dated at the Unix epoch, and queries leave `ioc` events out of timelines.
+
 ### Sources (`source/`)
 
 | Parser | Input | Notes |
@@ -110,21 +115,23 @@ Detection by content picks the parser when none is named. A line that does
 not parse is counted per source and shown in the case summary, never
 silently dropped.
 
-### Case (`case/`)
+### Case (`casefile/`)
 
 A case is a directory:
 
 ```
 case/
-  case.json        name, created, year hints, zones
-  sources.json     one entry per evidence file: path, sha256, size, parser, lines, parsed, skipped
+  case.json        name, creation time, host inventory (host name to addresses)
+  sources.json     one entry per evidence file: path, label, sha256, size, parser, host,
+                   year and zone used, line counts, and a binding hash of those settings
   events.jsonl     every event, sorted by time then ID
   notes.jsonl      what the investigator ran and concluded, appended
 ```
 
-`inquest verify` re-reads every source, checks its digest, re-parses it, and
-checks the event set is the same. A case therefore cannot be edited quietly
-after the evidence was taken.
+`inquest verify` re-reads every source, checks its digest and its binding,
+re-parses it, and checks the event set is the same and no event ID repeats. A
+case therefore cannot be edited quietly after the evidence was taken. What
+this does and does not detect is in `docs/case.md`.
 
 ### Entity graph (`graph/`)
 
@@ -358,8 +365,8 @@ only when a key is given, and its results are reported separately.
 
 | Part | Status |
 |---|---|
-| Events, case directory and verify | planned |
-| Parsers (auditd, auth log, journald, Zeek, file events, backups, indicators) | planned |
+| Events, case directory and verify | done |
+| Parsers (auditd, auth log, journald, Zeek, file events, backups, indicators) | done |
 | Entity graph | planned |
 | Detection rules | planned |
 | Incident assembly: cluster, onset, principals, blast radius, recovery point, remediation | planned |
