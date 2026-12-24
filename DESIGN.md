@@ -299,7 +299,7 @@ as Graphviz DOT and Mermaid.
 | `inquest graph -case DIR [-incident N] -format dot\|mermaid` | Export the blast-radius graph |
 | `inquest investigate -case DIR [-q QUESTION] [-model anthropic\|openai\|ollama\|scripted:FILE]` | Run the investigator and write the report |
 | `inquest report -case DIR [-format md\|json]` | Write the report from the engine alone |
-| `inquest mcp -case DIR` | A read-only MCP server over stdio, so another agent (Claude Code, WAYNE) can investigate |
+| `inquest mcp -case DIR` | A read-only MCP server over stdio, so another agent (WAYNE, or any MCP client) can investigate |
 | `inquest-sim -scenario NAME -out DIR -seed N` | Write a scenario's raw logs and its truth |
 | `inquest-eval` | Run every scenario, with and without the investigator, and print the table |
 

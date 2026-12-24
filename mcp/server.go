@@ -1,4 +1,4 @@
-// Package mcp serves a case to another agent (Claude Code, WAYNE) over the
+// Package mcp serves a case to another agent (WAYNE, or any MCP client) over the
 // Model Context Protocol on stdin and stdout. It opens no port, offers only
 // read-only tools, and answers only with what the query layer already made safe
 // to print, marked as data.
