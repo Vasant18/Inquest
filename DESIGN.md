@@ -381,8 +381,30 @@ only when a key is given, and its results are reported separately.
 | Detection rules | done |
 | Incident assembly: cluster, onset, principals, blast radius, recovery point, remediation | done |
 | Query layer | done |
-| Simulator and engine evaluation | planned |
+| Simulator and engine evaluation | done |
 | Investigator agent and checker | planned |
 | Report, graph export, CLI | planned |
 | MCP server | planned |
 | Hardening: fuzzers, limits, benchmarks | planned |
+
+## Changes from this design
+
+Things the build changed, with the reason.
+
+- **Every answer is made safe at one boundary.** The query layer's views were
+  cleaned field by field. They now pass `sweep`, a reflective walk over each
+  returned value, and rendered text passes `finish`; graph IDs are escaped when
+  they are built. A hostile user name, path or host name cannot reach a reader
+  as a terminal escape or as text that reads like an instruction, and a field
+  added later is covered without anyone remembering it. Evidence is shown with
+  its escapes visible (`\x1b`), not with characters removed.
+- **Initial access is the login that worked.** For a password-guessing run the
+  finding cites the first guess; the incident's way in is now the first
+  successful login among its events.
+- **A rule for data leaving without malware.** The first version of the
+  evaluation missed the insider scenario entirely; `archive-and-upload` finds
+  the common shape of it (pack many files, send the archive to a new outside
+  address), and does not fire on a nightly backup to a known address.
+- **Truth by source and line.** Event IDs are hashes of the evidence, so a
+  scenario cannot know them. Its truth names evidence lines (source label and
+  line number) and the evaluation maps them to event IDs after ingesting.
