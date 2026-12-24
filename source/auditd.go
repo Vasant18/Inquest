@@ -168,7 +168,7 @@ func parseRecord(line string) (r arec, key string, ok bool) {
 	if m, ok := r.outer["msg"]; ok {
 		r.inner = parseKV(m.v)
 	}
-	return r, secs + ":" + serial, true
+	return r, r.node + "|" + secs + ":" + serial, true
 }
 
 type group struct {
@@ -282,6 +282,24 @@ func (g *group) buildSyscall(sys *arec) (event.Event, bool) {
 	if c := g.find("CWD"); c != nil {
 		cwd = text(c.outer, "cwd")
 	}
+	paths, parents := g.paths()
+	// pathOf resolves a name the way the call did, and marks one it cannot make absolute.
+	pathOf := func(rec pathRec, dirfd string, usesFD bool, parent int) string {
+		byFD := usesFD && !isFDCWD(dirfd)
+		p := ""
+		if parent < len(parents) {
+			p = parents[parent]
+		}
+		abs, ok := resolve(rec.name, cwd, byFD, p)
+		if !ok {
+			e.SetAttr("path_unresolved", "yes")
+			if byFD {
+				e.SetAttr("path_relative_to_fd", "yes")
+			}
+		}
+		return abs
+	}
+	a0, a2 := plain(sys.outer, "a0"), plain(sys.outer, "a2")
 	switch name {
 	case "execve", "execveat":
 		e.Kind = event.Exec
@@ -289,21 +307,21 @@ func (g *group) buildSyscall(sys *arec) (event.Event, bool) {
 		e.SetAttr("cwd", cwd)
 		return e, true
 	case "open", "openat", "creat", "truncate", "ftruncate":
-		p, nametype := g.pathOf(cwd, "CREATE", "NORMAL", "UNKNOWN")
-		if p == "" {
+		rec, ok := firstPath(paths, "CREATE", "NORMAL", "UNKNOWN")
+		if !ok {
 			return event.Event{}, false
 		}
-		e.Path = p
+		e.Path = pathOf(rec, a0, name == "openat", 0)
 		var flags uint64
 		switch name {
 		case "openat":
-			flags = hexNum(plain(sys.outer, "a2"))
+			flags = hexNum(a2)
 		case "open":
 			flags = hexNum(plain(sys.outer, "a1"))
 		}
 		write := flags&3 != 0 || flags&0x200 != 0 || flags&0x400 != 0
 		switch {
-		case name == "creat" || nametype == "CREATE":
+		case name == "creat" || rec.typ == "CREATE":
 			e.Kind = event.FileCreate
 		case name == "truncate" || name == "ftruncate" || write:
 			e.Kind = event.FileWrite
@@ -312,30 +330,33 @@ func (g *group) buildSyscall(sys *arec) (event.Event, bool) {
 		}
 		return e, true
 	case "unlink", "unlinkat", "rmdir":
-		p, _ := g.pathOf(cwd, "DELETE")
-		if p == "" {
+		rec, ok := firstPath(paths, "DELETE")
+		if !ok {
 			return event.Event{}, false
 		}
-		e.Kind, e.Path = event.FileDelete, p
+		e.Kind, e.Path = event.FileDelete, pathOf(rec, a0, name == "unlinkat", 0)
 		return e, true
 	case "rename", "renameat", "renameat2":
-		oldp, _ := g.pathOf(cwd, "DELETE")
-		newp := g.lastPath(cwd, "CREATE")
-		if oldp == "" || newp == "" {
+		oldRec, ok1 := firstPath(paths, "DELETE")
+		newRec, ok2 := lastPath(paths, "CREATE")
+		if !ok1 || !ok2 {
 			return event.Event{}, false
 		}
-		e.Kind, e.Path, e.NewPath = event.FileRename, oldp, newp
+		at := name != "rename"
+		e.Kind = event.FileRename
+		e.Path = pathOf(oldRec, a0, at, 0)
+		e.NewPath = pathOf(newRec, a2, at, 1)
 		return e, true
 	case "chmod", "fchmod", "fchmodat", "fchmodat2":
-		p, _ := g.pathOf(cwd, "NORMAL", "UNKNOWN", "CREATE")
-		if p == "" {
+		rec, ok := firstPath(paths, "NORMAL", "UNKNOWN", "CREATE")
+		if !ok {
 			return event.Event{}, false
 		}
 		arg := "a1"
 		if name == "fchmodat" || name == "fchmodat2" {
 			arg = "a2"
 		}
-		e.Kind, e.Path = event.FileChmod, p
+		e.Kind, e.Path = event.FileChmod, pathOf(rec, a0, arg == "a2", 0)
 		e.SetAttr("mode", "0"+strconv.FormatUint(hexNum(plain(sys.outer, arg))&0o7777, 8))
 		return e, true
 	case "connect":
@@ -388,35 +409,71 @@ func (g *group) command() string {
 	return ""
 }
 
-// pathOf returns the first PATH record whose type is one of types (any type
-// but PARENT when none given), made absolute with the working directory.
-func (g *group) pathOf(cwd string, types ...string) (string, string) {
+type pathRec struct{ name, typ string }
+
+// paths lists the PATH records in order, and separately the names of the
+// PARENT ones, which stand for the directories the names were looked up in.
+func (g *group) paths() (all []pathRec, parents []string) {
 	for i := range g.recs {
 		r := &g.recs[i]
 		if r.typ != "PATH" {
 			continue
 		}
-		nt := plain(r.outer, "nametype")
-		if (len(types) == 0 && nt != "PARENT") || contains(types, nt) {
-			if p := absPath(cwd, text(r.outer, "name")); p != "" {
-				return p, nt
-			}
+		rec := pathRec{text(r.outer, "name"), plain(r.outer, "nametype")}
+		if rec.typ == "PARENT" {
+			parents = append(parents, rec.name)
+			continue
 		}
+		all = append(all, rec)
 	}
-	return "", ""
+	return all, parents
 }
 
-func (g *group) lastPath(cwd, nametype string) string {
-	out := ""
-	for i := range g.recs {
-		r := &g.recs[i]
-		if r.typ == "PATH" && plain(r.outer, "nametype") == nametype {
-			if p := absPath(cwd, text(r.outer, "name")); p != "" {
-				out = p
-			}
+func firstPath(ps []pathRec, types ...string) (pathRec, bool) {
+	for _, p := range ps {
+		if contains(types, p.typ) && p.name != "" {
+			return p, true
 		}
 	}
-	return out
+	return pathRec{}, false
+}
+
+func lastPath(ps []pathRec, typ string) (pathRec, bool) {
+	for i := len(ps) - 1; i >= 0; i-- {
+		if ps[i].typ == typ && ps[i].name != "" {
+			return ps[i], true
+		}
+	}
+	return pathRec{}, false
+}
+
+// isFDCWD reports whether a directory descriptor argument is AT_FDCWD, which
+// the audit log prints as a 32- or 64-bit -100.
+func isFDCWD(arg string) bool {
+	n := hexNum(arg)
+	return n == 0xffffff9c || n == 0xffffffffffffff9c
+}
+
+// resolve makes name absolute and clean: against the working directory for
+// calls that use it, and for a call relative to some other directory
+// descriptor against the PARENT record's name, if that is absolute. The
+// working directory is not the descriptor's directory, so with neither the
+// name is returned as it was and ok is false.
+func resolve(name, cwd string, byFD bool, parent string) (abs string, ok bool) {
+	if strings.HasPrefix(name, "/") {
+		return path.Clean(name), true
+	}
+	base := cwd
+	if byFD {
+		base = ""
+		if strings.HasPrefix(parent, "/") {
+			base = parent
+		}
+	}
+	if base == "" {
+		return name, false
+	}
+	return path.Join(base, name), true
 }
 
 func contains(l []string, s string) bool {
@@ -426,16 +483,6 @@ func contains(l []string, s string) bool {
 		}
 	}
 	return false
-}
-
-func absPath(cwd, name string) string {
-	if name == "" {
-		return ""
-	}
-	if strings.HasPrefix(name, "/") || cwd == "" {
-		return name
-	}
-	return path.Join(cwd, name)
 }
 
 // decodeSockaddr reads the hex form of struct sockaddr_in and sockaddr_in6.

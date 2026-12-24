@@ -8,23 +8,25 @@ import (
 )
 
 var (
-	// The user name is free text and may itself contain "from x port n"; the real address is the last one.
-	reSSHAuth     = regexp.MustCompile(`^(Failed|Accepted) (\S+) for (invalid user )?(.+) from (\S+) port (\d+)(?: ssh2)?(?:: (\S+) (\S+).*)?`)
-	reSSHPAM      = regexp.MustCompile(`^error: PAM: Authentication failure for (?:illegal user )?(\S+) from (\S+)`)
-	rePAMSession  = regexp.MustCompile(`^pam_unix\((\S+?):session\): session (opened|closed) for user (\S+?)(?:\(uid=(\d+)\))?(?: by (\S*?)(?:\(uid=(\d+)\))?)?$`)
-	rePAMAuth     = regexp.MustCompile(`^pam_unix\((\S+?):auth\): authentication failure;.* logname=(\S*) uid=(\d+) euid=(\d+) tty=(\S*) ruser=(\S*) rhost=(\S*)(?:\s+user=(\S+))?`)
-	reSuTo        = regexp.MustCompile(`^\(to (\S+)\) (\S+) on (\S+)`)
-	reSuOK        = regexp.MustCompile(`^Successful su for (\S+) by (\S+)`)
-	reSuFail      = regexp.MustCompile(`^FAILED su for (\S+) by (\S+)`)
-	reUseradd     = regexp.MustCompile(`^new user: name=([^,]+), UID=(\d+), GID=(\d+), home=([^,]*), shell=(\S*)`)
-	reGroupAdd    = regexp.MustCompile(`^add '([^']+)' to (?:shadow )?group '([^']+)'`)
-	reUserChange  = regexp.MustCompile(`^(change|lock|unlock|delete) user '([^']+)'(.*)$`)
-	reUserDel     = regexp.MustCompile(`^delete user '([^']+)'`)
-	rePasswd      = regexp.MustCompile(`password changed for (\S+)`)
-	reCron        = regexp.MustCompile(`^\((\S+)\) CMD \((.*)\)$`)
-	reSystemd     = regexp.MustCompile(`^(Started|Stopped|Stopping|Starting|Reloaded|Reloading) (.+?)\.?(?:\.\.)?$`)
-	reRunAs       = regexp.MustCompile(`(?:^|\s)USER=(\S+)`)
-	reSudoField   = regexp.MustCompile(`(?:^|\s)(TTY|PWD)=(\S*)`)
+	// The user name is free text and may itself contain "from x port n"; sshd writes nothing after the
+	// real address but the protocol, so the last one is the real one. After a key's fingerprint comes
+	// a certificate's ID, which is free text too.
+	reSSHAuth    = regexp.MustCompile(`^(Failed|Accepted) (\S+) for (invalid user )?(.+) from (\S+) port (\d+)(?: ssh2)?(?:: (\S+) (\S+)(?: (.*))?)?(?: \[preauth\])?$`)
+	reSSHPAM     = regexp.MustCompile(`^error: PAM: Authentication failure for (?:illegal user )?(.+) from (\S+)$`)
+	rePAMSession = regexp.MustCompile(`^pam_unix\((\S+?):session\): session (opened|closed) for user (\S+?)(?:\(uid=(\d+)\))?(?: by (\S*?)(?:\(uid=(\d+)\))?)?$`)
+	rePAMAuth    = regexp.MustCompile(`^pam_unix\((\S+?):auth\): authentication failure; logname=(\S*) uid=(\d+) euid=(\d+) tty=(\S*) ruser=(\S*) rhost=(\S*)(?:\s+user=(.*))?`)
+	reSuTo       = regexp.MustCompile(`^\(to (\S+)\) (\S+) on (\S+)`)
+	reSuOK       = regexp.MustCompile(`^Successful su for (\S+) by (\S+)`)
+	reSuFail     = regexp.MustCompile(`^FAILED su for (\S+) by (\S+)`)
+	reUseradd    = regexp.MustCompile(`^new user: name=([^,]+), UID=(\d+), GID=(\d+), home=([^,]*), shell=(\S*)`)
+	reGroupAdd   = regexp.MustCompile(`^add '([^']+)' to (?:shadow )?group '([^']+)'`)
+	reUserChange = regexp.MustCompile(`^(change|lock|unlock|delete) user '([^']+)'(.*)$`)
+	reUserDel    = regexp.MustCompile(`^delete user '([^']+)'`)
+	rePasswd     = regexp.MustCompile(`password changed for (\S+)`)
+	reCron       = regexp.MustCompile(`^\((\S+)\) CMD \((.*)\)$`)
+	reSystemd    = regexp.MustCompile(`^(Started|Stopped|Stopping|Starting|Reloaded|Reloading) (.+?)\.?(?:\.\.)?$`)
+	// sudo's fields, in the order sudo writes them. Failure reasons come before TTY.
+	reSudo        = regexp.MustCompile(`^(\S+) : ((?:[^;=]+ ; )*)TTY=(\S*) ; PWD=(.*) ; USER=(\S+) ; (?:ENV=(.*) ; )?COMMAND=(.*)$`)
 	loggingNames  = []string{"auditd", "rsyslog", "syslog", "journald", "journal service", "security auditing", "system logging"}
 	reLogUnitWord = regexp.MustCompile(`(?i)\b(auditd|rsyslog|syslog-ng|systemd-journald)\b`)
 )
@@ -48,6 +50,16 @@ func interpret(prog, msg string) (event.Event, bool) {
 			}
 			e.SetAttr("key_type", m[7])
 			e.SetAttr("key", m[8])
+			if looksLikeLog(m[4]) {
+				e.SetAttr("odd_user", "yes")
+			}
+			// A login that was accepted names a real account, and text after the fingerprint is a
+			// certificate's ID: either one that reads like a login leaves two possible addresses.
+			if looksLikeLog(m[9]) || (m[1] == "Accepted" && looksLikeLog(m[4])) {
+				e.SetAttr("ambiguous", "yes")
+				e.SetAttr("src_claimed", e.SrcIP)
+				e.SrcIP, e.SrcPort = "", 0
+			}
 			if m[1] == "Accepted" {
 				e.Kind, e.Outcome = event.AuthOK, "success"
 			} else {
@@ -59,6 +71,9 @@ func interpret(prog, msg string) (event.Event, bool) {
 			e := event.Event{Kind: event.AuthFail, Outcome: "failure", User: clip(m[1]), SrcIP: canonIP(m[2])}
 			e.SetAttr("service", "sshd")
 			e.SetAttr("method", "pam")
+			if strings.Contains(m[1], " from ") {
+				e.SetAttr("odd_user", "yes")
+			}
 			return e, true
 		}
 	case prog == "sudo":
@@ -168,40 +183,56 @@ func isLoggingService(name string) bool {
 	return false
 }
 
-// interpretSudo reads sudo's own log lines: "alice : TTY=pts/0 ; PWD=/x ; USER=root ; COMMAND=/bin/ls".
+// looksLikeLog reports whether free text contains what a log line would: it
+// could be read as a second address.
+func looksLikeLog(s string) bool {
+	return strings.Contains(s, " from ") && strings.Contains(s, " port ")
+}
+
+// sudoDelims are the separators that must each appear once for a sudo line
+// to have only one reading. PWD and the command are free text, so a copy of
+// one inside them leaves two possible readings.
+var sudoDelims = []string{" ; TTY=", " ; PWD=", " ; USER=", " ; COMMAND="}
+
+// interpretSudo reads sudo's own log lines:
+// "alice : TTY=pts/0 ; PWD=/x ; USER=root ; COMMAND=/bin/ls". A line that
+// cannot be read in only one way is marked ambiguous and gives no command,
+// target or outcome: it is not taken as a clean sudo.
 func interpretSudo(msg string) (event.Event, bool) {
 	user, rest, ok := strings.Cut(msg, " : ")
-	if !ok {
+	if !ok || user == "" || strings.ContainsAny(user, " \t") {
 		return event.Event{}, false
 	}
-	user = strings.TrimSpace(user)
-	head, command := rest, ""
-	if i := strings.Index(rest, "COMMAND="); i >= 0 {
-		head, command = rest[:i], rest[i+len("COMMAND="):]
-	}
-	e := event.Event{AUID: clip(user), User: "root"}
+	e := event.Event{AUID: clip(user)}
 	e.SetAttr("service", "sudo")
-	if m := reRunAs.FindStringSubmatch(head); m != nil {
-		e.User = clip(m[1])
-	}
-	for _, m := range reSudoField.FindAllStringSubmatch(head, -1) {
-		e.SetAttr(strings.ToLower(m[1]), clip(m[2]))
-	}
-	var reason string
-	for _, part := range strings.Split(head, " ; ") {
-		part = strings.TrimSpace(part)
-		if part != "" && !strings.Contains(part, "=") {
-			reason = part
+	m := reSudo.FindStringSubmatch(msg)
+	clean := m != nil
+	if clean {
+		spaced := " ; " + rest
+		for _, d := range sudoDelims {
+			if strings.Count(spaced, d) != 1 {
+				clean = false
+			}
+		}
+		if strings.Count(spaced, " ; ENV=") > 1 {
+			clean = false
 		}
 	}
-	if command == "" && reason == "" {
-		return event.Event{}, false
+	if !clean {
+		if !strings.Contains(rest, "COMMAND=") && !strings.Contains(rest, "TTY=") {
+			return event.Event{}, false
+		}
+		e.Kind = event.Sudo
+		e.SetAttr("ambiguous", "yes")
+		return e, true
 	}
-	e.Cmd = clip(command)
-	e.Exe = firstWord(command)
-	if reason != "" {
+	e.User, e.Cmd, e.Exe = clip(m[5]), clip(m[7]), firstWord(m[7])
+	e.SetAttr("tty", clip(m[3]))
+	e.SetAttr("pwd", clip(m[4]))
+	e.SetAttr("env", clip(m[6]))
+	if reason := strings.TrimSuffix(strings.TrimSpace(m[2]), " ;"); reason != "" {
 		e.Kind, e.Outcome = event.AuthFail, "failure"
-		e.SetAttr("reason", clip(reason))
+		e.SetAttr("reason", clip(strings.TrimSpace(reason)))
 		return e, true
 	}
 	e.Kind, e.Outcome = event.Sudo, "success"

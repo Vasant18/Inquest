@@ -200,11 +200,10 @@ func TestSudoVariants(t *testing.T) {
 	if e := evs[0]; e.Kind != event.Sudo || e.User != "postgres" || e.Cmd != "/usr/bin/psql -c 'select 1 ; select 2'" || e.Attr("tty") != "pts/0" {
 		t.Fatalf("run as another user, with a separator inside the command: %+v", e)
 	}
-	if e := evs[1]; e.User != "root" || e.Cmd != "/bin/ls" {
-		t.Fatalf("with no USER= the target is root: %+v", e)
-	}
-	if e := evs[2]; e.Kind != event.AuthFail || e.Attr("reason") != "command not allowed" {
-		t.Fatalf("a reason last before the command: %+v", e)
+	for _, e := range evs[1:3] {
+		if e.Attr("ambiguous") != "yes" || e.User != "" || e.Cmd != "" {
+			t.Fatalf("a line missing sudo's fields is not read as a clean sudo: %+v", e)
+		}
 	}
 	if e := evs[3]; e.Kind != event.AuthFail || e.Attr("reason") != "3 incorrect password attempts" {
 		t.Fatalf("%+v", e)
@@ -252,8 +251,8 @@ func TestAHostileUserNameCannotChooseTheSourceAddress(t *testing.T) {
 	if e := evs[0]; e.SrcIP != "192.0.2.10" || e.SrcPort != 4444 || e.User != "x from 8.8.8.8 port 1 ssh2" {
 		t.Fatalf("%+v", e)
 	}
-	if e := evs[1]; e.SrcIP != "192.0.2.11" || e.Attr("key") != "SHA256:abc" {
-		t.Fatalf("%+v", e)
+	if e := evs[1]; e.SrcIP != "" || e.Attr("ambiguous") != "yes" || e.Attr("src_claimed") != "192.0.2.11" {
+		t.Fatalf("an accepted login whose user text reads like a login has two possible addresses: %+v", e)
 	}
 	if evs[2].SrcIP != "192.0.2.12" || evs[3].SrcIP != "192.0.2.13" || evs[3].Attr("key_type") != "RSA-CERT" {
 		t.Fatalf("%+v %+v", evs[2], evs[3])

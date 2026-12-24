@@ -48,11 +48,47 @@ A line over 64 KiB is counted and skipped. A document read whole (`backups`,
 keeps at most 8 KiB of raw text. Every list read from a record (answers,
 fields) is bounded.
 
-## Things the log formats cannot settle
+## Free text inside log lines
 
-- **sudo** logs the working directory and the command as free text, in one
-  line separated by ` ; `. A directory or command that contains ` ; USER=` or
-  `COMMAND=` can confuse the reading. Inquest takes the first `COMMAND=`.
-- **sshd** user names are free text and can contain `from x port n`. The
-  source address is taken from the last such phrase, which sshd writes itself.
-- A `node=` prefix and a hostname in a syslog line are trusted as written.
+Evidence is written in part by whoever an attacker can get to log text: user
+names, working directories, command lines, certificate IDs. Parsers read a
+line only in a way that text inside one field cannot change, and mark what
+they cannot settle.
+
+- **sudo** writes `user : [reason ; ]TTY=t ; PWD=p ; USER=u ; [ENV=e ; ]COMMAND=c`.
+  PWD and the command are free text. A line is read only when it matches
+  that order and each separator (` ; TTY=`, ` ; PWD=`, ` ; USER=`,
+  ` ; COMMAND=`) appears exactly once, and ` ; ENV=` at most once. Failure
+  reasons are read only before `TTY=`. Any other line that looks like a sudo
+  command line gets `ambiguous=yes` and no command, no target user and no
+  outcome: it is not taken as a clean sudo. Such a line is itself a sign that
+  someone shaped the log.
+- **sshd** user names are free text and can contain `from x port n`. sshd
+  writes nothing after the real address except the protocol, so the last
+  address in a failed login is the real one; the user is marked `odd_user=yes`
+  when its text reads like part of a line. After a key's fingerprint comes
+  a certificate's ID, which is free text as well. If an accepted login's user
+  or certificate ID reads like a login, two addresses are possible: the event
+  is marked `ambiguous=yes`, its address is left empty, and the address that
+  was read is kept as `src_claimed`. The PAM failure line is read from its
+  first `logname=` field and takes everything after `user=` as the name.
+- **Paths** in the audit log are cleaned (`/tmp/../etc/shadow` is
+  `/etc/shadow`). A name relative to the working directory is joined with the
+  `CWD` record. A name used with a directory descriptor other than `AT_FDCWD`
+  (`openat`, `unlinkat`, `renameat`, `fchmodat`) is relative to that
+  directory, not the working directory: it is joined with the `PARENT`
+  record's name when that is absolute, and otherwise left as written, with
+  `path_unresolved=yes` and `path_relative_to_fd=yes`. Rules that match
+  paths must treat an unresolved path conservatively: match it by its last
+  element as well. Symbolic links are not followed.
+- **Audit records** are grouped by their host (`node=`), time and serial, so
+  records of two hosts that share a time and a serial stay apart.
+
+## What stays ambiguous
+
+- A `node=` prefix and the hostname in a syslog line are trusted as written.
+- The `CWD` record is trusted for the calls that use the working directory.
+- sudo cannot be read when PWD and the command both contain separators: the
+  line is marked, not guessed.
+- A line forged to look like a clean login, with no free text in it that
+  could be told from the real fields, cannot be told from a real one.
