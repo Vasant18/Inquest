@@ -105,8 +105,11 @@ type Config struct {
 	EgressBytes  int64
 	EgressWindow time.Duration
 
-	ArchiveFiles int           // files an archiver reads
-	UploadWindow time.Duration // from the archive to its upload
+	MaxFindings int // findings kept from one rule
+
+	ArchiveFiles      int           // files an archiver reads
+	ArchiveCandidates int           // archiver runs checked on one host
+	UploadWindow      time.Duration // from the archive to its upload
 
 	// Disable turns rules off by name.
 	Disable map[string]bool
@@ -141,7 +144,9 @@ func (c Config) withDefaults() Config {
 		c.EgressBytes = 50 << 20
 	}
 	defD(&c.EgressWindow, time.Hour)
+	def(&c.MaxFindings, 1000)
 	def(&c.ArchiveFiles, 10)
+	def(&c.ArchiveCandidates, 2000)
 	defD(&c.UploadWindow, 30*time.Minute)
 	return c
 }
@@ -217,10 +222,10 @@ func Run(in Input) []Finding {
 		if r.cfg.Disable[ru.name] {
 			continue
 		}
-		out = append(out, finish(ru.name, ru.fn(r))...)
+		out = append(out, r.capFindings(ru.name, finish(ru.name, ru.fn(r)))...)
 	}
 	if !r.cfg.Disable["lateral-movement"] {
-		out = append(out, finish("lateral-movement", r.lateralMovement(out))...)
+		out = append(out, r.capFindings("lateral-movement", finish("lateral-movement", r.lateralMovement(out)))...)
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		a, b := out[i], out[j]
@@ -233,6 +238,30 @@ func Run(in Input) []Finding {
 		return a.ID < b.ID
 	})
 	return out
+}
+
+// capFindings keeps the strongest MaxFindings findings of a rule, and says how
+// many it left out in one more finding. A log that makes a rule fire a million
+// times is not made to fill a report.
+func (r *run) capFindings(rule string, fs []Finding) []Finding {
+	if len(fs) <= r.cfg.MaxFindings {
+		return fs
+	}
+	sort.SliceStable(fs, func(i, j int) bool {
+		if fs[i].Severity != fs[j].Severity {
+			return fs[i].Severity > fs[j].Severity
+		}
+		return fs[i].First.Before(fs[j].First)
+	})
+	kept, left := fs[:r.cfg.MaxFindings], fs[r.cfg.MaxFindings:]
+	note := Finding{
+		Rule: rule, Severity: Low, Stage: left[0].Stage, Technique: left[0].Technique, Host: left[0].Host, Confidence: 1,
+		Summary: fmt.Sprintf("%s produced %d findings; the strongest %d are kept and %d are not shown", rule, len(fs), r.cfg.MaxFindings, len(left)),
+		First:   left[0].First, Last: left[len(left)-1].Last, Count: len(left),
+		Events: slices.Clone(left[0].Events[:min(len(left[0].Events), 3)]),
+		Attrs:  map[string]string{"limited": "yes", "dropped": fmt.Sprint(len(left))},
+	}
+	return append(slices.Clone(kept), finish(rule, []Finding{note})...)
 }
 
 func finish(rule string, fs []Finding) []Finding {

@@ -57,14 +57,24 @@ func (r *run) bruteForce() []Finding {
 			}
 			bursts = append(bursts, burst{first: start, reached: j, last: j})
 		}
+		// The first success on each host within reach of each burst, by binary search.
+		byHost := map[string][]*event.Event{}
+		for _, ok := range oks[ip] {
+			byHost[ok.Host] = append(byHost[ok.Host], ok)
+		}
+		hostNames := sortedKeys(byHost)
 		for _, b := range bursts {
 			reached, last := fs[b.reached].Time, fs[b.last].Time
-			seenHost := map[string]bool{}
-			for _, ok := range oks[ip] {
-				if ok.Time.Before(reached) || ok.Time.After(last.Add(r.cfg.BruteAfter)) || seenHost[ok.Host] {
-					continue
+			var logins []*event.Event
+			for _, host := range hostNames {
+				list := byHost[host]
+				i := sort.Search(len(list), func(i int) bool { return !list[i].Time.Before(reached) })
+				if i < len(list) && !list[i].Time.After(last.Add(r.cfg.BruteAfter)) {
+					logins = append(logins, list[i])
 				}
-				seenHost[ok.Host] = true
+			}
+			sort.SliceStable(logins, func(i, j int) bool { return logins[i].Time.Before(logins[j].Time) })
+			for _, ok := range logins {
 				burstEvents := fs[b.first : b.last+1]
 				users := map[string]bool{}
 				for _, f := range burstEvents {

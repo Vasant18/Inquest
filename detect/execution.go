@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -234,30 +236,25 @@ func (r *run) downloadAndRun() []Finding {
 		if len(dl) == 0 || reported[f] {
 			continue
 		}
-		var evs []*event.Event
-		var first *event.Event
-		for _, d := range dl {
-			if d.Time.After(e.Time) || e.Time.Sub(d.Time) > r.cfg.DownloadWindow {
-				continue
-			}
-			if first == nil {
-				first = d
-			}
-			evs = append(evs, d)
-		}
-		if first == nil {
+		// Downloads are in time order: those inside the window end at the run.
+		from := e.Time.Add(-r.cfg.DownloadWindow)
+		lo := sort.Search(len(dl), func(i int) bool { return !dl[i].Time.Before(from) })
+		hi := sort.Search(len(dl), func(i int) bool { return dl[i].Time.After(e.Time) })
+		if lo >= hi {
 			continue
 		}
-		for _, c := range chmods[f] {
-			if !c.Time.Before(first.Time) && !c.Time.After(e.Time) {
-				evs = append(evs, c)
-				break
-			}
+		first := dl[lo]
+		evs := slices.Clone(dl[lo:min(hi, lo+MaxEvents)])
+		extra := hi - lo - len(evs)
+		cm := chmods[f]
+		if j := sort.Search(len(cm), func(j int) bool { return !cm[j].Time.Before(first.Time) }); j < len(cm) && !cm[j].Time.After(e.Time) {
+			evs = append(evs, cm[j])
 		}
 		reported[f] = true
 		fd := r.newFinding(High, Execution, "T1105", e.Host,
 			fmt.Sprintf("%s was fetched with %s and run %s later on %s", q(f.path), baseName(first.Exe), e.Time.Sub(first.Time).Round(time.Second), e.Host),
 			append(evs, e))
+		fd.Count += extra
 		fd.Attrs = map[string]string{"file": f.path}
 		out = append(out, fd)
 	}

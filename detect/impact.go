@@ -114,20 +114,31 @@ func (r *run) massFileChange() []Finding {
 				runs = append(runs, burst{lo, hi})
 			}
 		}
+		// Counts over any run come from running totals, and no more than
+		// maxMassRuns runs are written up, so overlapping runs cannot multiply the work.
+		sum := make([][3]int, len(ops)+1)
+		for i, o := range ops {
+			sum[i+1] = sum[i]
+			if o.renamed {
+				sum[i+1][0]++
+			}
+			if o.note {
+				sum[i+1][1]++
+			}
+			if o.del {
+				sum[i+1][2]++
+			}
+		}
+		dropped := 0
+		if len(runs) > maxMassRuns {
+			dropped, runs = len(runs)-maxMassRuns, runs[:maxMassRuns]
+		}
 		for _, rn := range runs {
+			n := rn.last - rn.first + 1
+			ren, note, del := sum[rn.last+1][0]-sum[rn.first][0], sum[rn.last+1][1]-sum[rn.first][1], sum[rn.last+1][2]-sum[rn.first][2]
 			var es []*event.Event
-			var ren, note, del int
 			for _, o := range ops[rn.first : rn.last+1] {
 				es = append(es, o.e)
-				if o.renamed {
-					ren++
-				}
-				if o.note {
-					note++
-				}
-				if o.del {
-					del++
-				}
 			}
 			first, last := es[0], es[len(es)-1]
 			sev, tech, what := Critical, "T1486", fmt.Sprintf("%d renamed to new extensions, %d ransom notes", ren, note)
@@ -139,13 +150,25 @@ func (r *run) massFileChange() []Finding {
 				actor = r.who(first)
 			}
 			f := r.newFinding(sev, Impact, tech, first.Host,
-				fmt.Sprintf("%s changed %s on %s in %s (%s)", q(actor), plural(len(es), "file"), first.Host, last.Time.Sub(first.Time).Round(time.Second), what), es)
+				fmt.Sprintf("%s changed %s on %s in %s (%s)", q(actor), plural(n, "file"), first.Host, last.Time.Sub(first.Time).Round(time.Second), what), es)
+			f.Count = n
 			f.Attrs = map[string]string{"renamed": fmt.Sprint(ren), "notes": fmt.Sprint(note), "deleted": fmt.Sprint(del)}
+			out = append(out, f)
+		}
+		if dropped > 0 {
+			f := r.newFinding(Low, Impact, "T1486", ops[0].e.Host,
+				fmt.Sprintf("mass-file-change was cut short for one program on %s: %d further bursts of changes were not reported (the limit is %d a program)", ops[0].e.Host, dropped, maxMassRuns),
+				[]*event.Event{ops[runs[len(runs)-1].last].e})
+			f.Confidence = 1
+			f.Attrs = map[string]string{"limited": "yes", "bursts_skipped": fmt.Sprint(dropped)}
 			out = append(out, f)
 		}
 	}
 	return out
 }
+
+// maxMassRuns is how many bursts of changes one program is reported for.
+const maxMassRuns = 200
 
 // backupVerdict: the backup system marked snapshots suspect or infected.
 func (r *run) backupVerdict() []Finding {

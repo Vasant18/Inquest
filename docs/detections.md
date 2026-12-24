@@ -60,6 +60,47 @@ only against patterns that name a file: `shadow` matches `/etc/shadow`, but
 `notes.txt` does not match `/etc/cron.d/*`. A finding that rests on one has a
 confidence of 0.5.
 
+## Limits on what a hostile log can cost
+
+A log is written by whoever is being investigated, so no rule's work is left to
+the data.
+
+- Every rule reads events in time order and finds its neighbours by binary
+  search, not by scanning; a test per rule feeds it a log built to be slow
+  (hundreds of thousands of events) and requires seconds, not minutes.
+- A rule that fires more than `MaxFindings` times (1,000 by default) keeps the
+  strongest and says how many it left out, in one more low-severity finding
+  with `limited=yes`.
+- `mass-file-change` writes up at most 200 bursts per program, and says so when
+  it stops. `archive-and-upload` checks at most 2,000 archiver runs per host,
+  reads at most 5,000 events for one run, looks at 500 uploaders per archive
+  and 1,000 events per uploader, reads the first 4 KiB and 128 words of a
+  command line, and follows an uploader's children three generations and
+  63 processes deep. Each cut is a finding (`limited=yes`), never silent.
+
+## How `archive-and-upload` reads a command line
+
+The upload tool is recognised by the file it ran, the first word of its command
+line (a multi-call binary or a symlink answers to that) and the kernel's short
+name, so a renamed binary still counts if any of them gives it away. A shell
+given `-c`, or an interpreter run on a script whose name is a tool's, is an
+indirect match at lower confidence (0.6 against 0.7).
+
+The command line is split as a shell would split it (quotes, backslashes), and
+each word is read as a file name, also after an `=` or `@` and after a
+one-letter option (`-T/tmp/x`). Relative names are resolved against the
+process's working directory and cleaned, so `./x.tgz`, `../tmp/x.tgz` and
+`/tmp/./x.tgz` are the archive; a file of the same name in another directory is
+not. When the archive's own path could not be made absolute, its last element is
+compared instead. The connection may come from the uploader or from a process
+it started (`scp` starts `ssh`) within five minutes.
+
+Still not caught: a name built by the shell (`$HOME/x.tgz`, a glob, process
+substitution), an upload done by a library inside a script that is not named
+for a tool, an uploader the log shows only as a daemon that was already
+running (nothing in its command line names the archive), and anything where the
+log has no `execve` for the upload.
+
 ## What the rules do not catch
 
 - Slow attacks: a password-guessing run below the threshold, or spread over
