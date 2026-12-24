@@ -245,7 +245,8 @@ func TestThePrefilterAgreesWithThePattern(t *testing.T) {
 			}
 		}
 		s := b.String()
-		want := len(s) > 12 && instructionPhrases.MatchString(strings.ToValidUTF8(s, "?"))
+		n := normalise(s)
+		want := len(n) > 12 && instructionPhrases.MatchString(n)
 		if got := ReadsLikeInstruction(s); got != want {
 			t.Fatalf("%q: %v, the pattern says %v", s, got, want)
 		}

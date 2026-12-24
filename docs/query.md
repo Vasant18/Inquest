@@ -66,5 +66,13 @@ separators and bytes that are not UTF-8. None of it reaches a reader as it was.
   as they were written, so a hostile name is searched for by what it holds, not
   by how it is shown.
 
+The instruction flag is a signal for a reader, not a gate. It is matched on
+normalised text (format characters such as zero-width and bidi marks are dropped,
+every space is one space) with Unicode case folding, behind a literal prefilter
+that is never stricter than the pattern: any text with a non-ASCII byte goes to
+the pattern. Text worded so that no pattern lists it is not flagged, and nothing
+treats that as safe: the checker's verdicts, the report's verified section and
+every refusal are decided without reading the flag.
+
 The report writer, the graph export and the MCP server are built on these
 answers only, never on the engine's internal events.
