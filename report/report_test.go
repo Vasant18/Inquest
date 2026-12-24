@@ -113,7 +113,7 @@ func TestACheckedReportKeepsTheModelsWordsApartAndUnverified(t *testing.T) {
 	}
 	// The model's words, with their status, are all in the unverified section.
 	for _, want := range []string{"> Everything in this section is the model's own wording", "Summary: The attacker guessed a password. " + model, model + " actor",
-		"### Claims the checker accepted (3)", "### Rejected claims, with the reason (1)", "does not hold user:admin\\@web1", "### Claims not confirmed by a rule (1)"} {
+		"### Claims the checker accepted (3)", "### Rejected claims, with the reason (1)", "none of the cited events is part of an incident the engine found", "### Claims not confirmed by a rule (1)"} {
 		if !strings.Contains(account, want) {
 			t.Errorf("%q is not in the account", want)
 		}
