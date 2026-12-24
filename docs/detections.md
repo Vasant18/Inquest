@@ -23,6 +23,7 @@ severity, a stage, an ATT&CK technique, and a confidence.
 | `indicator-traffic` | a connection, a lookup, a file hash, a file or program name, or a command matching an indicator | T1071, T1105 | high or medium |
 | `beaconing` | 8 or more connections to a destination new since the baseline, at gaps that vary by no more than 25% of their mean | T1071 | medium |
 | `large-egress` | 50 MiB or more to one outside address, new since the baseline, within an hour | T1048 | high |
+| `archive-and-upload` | an archiver (`tar`, `zip`, `7z`, `rar`…) reads 10 or more files and creates an archive, and within 30 minutes a transfer tool (`curl`, `scp`, `rclone`…) whose command line names it connects, within 5 minutes, to an outside address the host did not use in the baseline | T1560 | medium, 0.7 |
 | `mass-file-change` | one program changes 50 or more files in two minutes, and 20 are renamed to new extensions, or a ransom note is created, or nearly all are deleted | T1486, T1485 | critical or high |
 | `backup-verdict` | the backup system marked snapshots suspect or infected | T1486 | high or medium |
 | `lateral-movement` | a host that already shows compromise logs in to another host | T1021 | high |
@@ -70,5 +71,7 @@ confidence of 0.5.
 - Anything that leaves no event: execution needs `execve` in the audit log,
   and file rules need file events from the audit log or a file monitor.
 - Data copied by a legitimate user to a legitimate place, which is what an
-  insider does.
+  insider does. `archive-and-upload` catches the common shape (pack, then send
+  to somewhere new) but not a copy to a USB disk or to a destination the host
+  has used before, and it needs the audit log to say which process connected.
 - Compromise before the baseline ends is part of the baseline.

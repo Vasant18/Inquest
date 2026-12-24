@@ -105,6 +105,9 @@ type Config struct {
 	EgressBytes  int64
 	EgressWindow time.Duration
 
+	ArchiveFiles int           // files an archiver reads
+	UploadWindow time.Duration // from the archive to its upload
+
 	// Disable turns rules off by name.
 	Disable map[string]bool
 }
@@ -138,6 +141,8 @@ func (c Config) withDefaults() Config {
 		c.EgressBytes = 50 << 20
 	}
 	defD(&c.EgressWindow, time.Hour)
+	def(&c.ArchiveFiles, 10)
+	defD(&c.UploadWindow, 30*time.Minute)
 	return c
 }
 
@@ -182,6 +187,7 @@ var firstStage = []rule{
 	{"indicator-traffic", (*run).indicatorTraffic},
 	{"beaconing", (*run).beaconing},
 	{"large-egress", (*run).largeEgress},
+	{"archive-and-upload", (*run).archiveAndUpload},
 	{"mass-file-change", (*run).massFileChange},
 	{"backup-verdict", (*run).backupVerdict},
 	{"ambiguous-log-line", (*run).ambiguousLines},

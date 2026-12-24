@@ -119,7 +119,7 @@ func TestRulesCanBeTurnedOff(t *testing.T) {
 	b.add(h(30)+m(5), event.AuthOK, event.Event{User: "u1", SrcIP: "192.0.2.10"})
 	one(t, b.run(), "brute-force-then-login")
 	none(t, b.run(Config{Disable: map[string]bool{"brute-force-then-login": true}}), "brute-force-then-login")
-	if !slices.Contains(Rules(), "lateral-movement") || !slices.Contains(Rules(), "ambiguous-log-line") || len(Rules()) != 17 {
+	if !slices.Contains(Rules(), "lateral-movement") || !slices.Contains(Rules(), "ambiguous-log-line") || len(Rules()) != 18 {
 		t.Fatalf("%v", Rules())
 	}
 	for _, r := range Rules() {
