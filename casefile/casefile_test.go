@@ -42,6 +42,13 @@ func (testParser) Parse(r io.Reader, m source.Meta, emit source.Emit) (source.St
 
 func init() { source.Register(testParser{}) }
 
+// aliasParser reads exactly what testParser reads, under another name.
+type aliasParser struct{ testParser }
+
+func (aliasParser) Name() string { return "test-lines-alias" }
+
+func init() { source.Register(aliasParser{}) }
+
 func write(t *testing.T, dir, name, body string) string {
 	t.Helper()
 	p := filepath.Join(dir, name)
@@ -115,7 +122,7 @@ func TestVerifySeesEditedEvents(t *testing.T) {
 		edited = edited || strings.Contains(x.What, "was edited")
 		invented = invented || strings.Contains(x.What, "comes from no source")
 	}
-	if !edited || !invented || len(p) != 2 {
+	if !edited || !invented || !hasProblem(p, "re-reading its sources gives") {
 		t.Fatalf("problems %v", p)
 	}
 }
@@ -124,7 +131,7 @@ func TestVerifySeesADroppedEvent(t *testing.T) {
 	c, _ := newCase(t)
 	c.Events = c.Events[1:]
 	c.reindex()
-	if p := c.Verify(); len(p) != 1 || !strings.Contains(p[0].What, "missing") {
+	if p := c.Verify(); !hasProblem(p, "missing") || !hasProblem(p, "re-reading its sources gives") {
 		t.Fatalf("problems %v", p)
 	}
 }
@@ -194,4 +201,116 @@ func mustRead(t *testing.T, p string) string {
 		t.Fatal(err)
 	}
 	return string(b)
+}
+
+func hasProblem(ps []Problem, sub string) bool {
+	for _, p := range ps {
+		if strings.Contains(p.What, sub) {
+			return true
+		}
+	}
+	return false
+}
+
+func TestOpenRefusesADuplicatedEventID(t *testing.T) {
+	c, _ := newCase(t)
+	path := filepath.Join(c.Dir, "events.jsonl")
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := strings.SplitN(string(b), "\n", 2)[0]
+	if err := os.WriteFile(path, append(b, []byte(first+"\n")...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(c.Dir); err == nil || !strings.Contains(err.Error(), "more than once") {
+		t.Fatalf("a case with a repeated event ID opened: %v", err)
+	}
+}
+
+func TestReindexAndVerifyRefuseADuplicatedEventID(t *testing.T) {
+	c, _ := newCase(t)
+	// The copy is byte for byte the same, so it would shadow nothing and pass a lookup by ID.
+	c.Events = append(c.Events, c.Events[0])
+	if err := c.reindex(); err == nil {
+		t.Fatal("reindex took a repeated ID")
+	}
+	p := c.Verify()
+	if !hasProblem(p, "appears 2 times") || !hasProblem(p, "re-reading its sources gives") {
+		t.Fatalf("verify missed the copy: %v", p)
+	}
+}
+
+func TestVerifySeesEditedParseSettings(t *testing.T) {
+	for name, edit := range map[string]func(*Case){
+		"parser":    func(c *Case) { c.Sources[0].Parser = "test-lines-alias" },
+		"host":      func(c *Case) { c.Sources[0].Host = "web9" },
+		"year":      func(c *Case) { c.Sources[0].Year = 2 },
+		"zone":      func(c *Case) { c.Sources[0].Zone = "+05:30" },
+		"label":     func(c *Case) { c.Sources[0].Label = "test-lines:web1/other.log" },
+		"inventory": func(c *Case) { c.Meta.Hosts["web1"] = []string{"10.0.0.99"} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, _ := newCase(t)
+			edit(c)
+			// The events are rewritten to match, as an attacker who edits the settings would.
+			evs, _, err := c.parse(c.Sources[0])
+			if err != nil {
+				t.Fatal(err)
+			}
+			c.Events = evs
+			event.Sort(c.Events)
+			c.reindex()
+			if p := c.Verify(); !hasProblem(p, "settings") {
+				t.Fatalf("an edit of the %s went unnoticed: %v", name, p)
+			}
+		})
+	}
+}
+
+func TestSettingsSurviveSaveAndOpen(t *testing.T) {
+	c, _ := newCase(t)
+	if err := c.Save(); err != nil {
+		t.Fatal(err)
+	}
+	back, err := Open(c.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Sources[0].Binding == "" || back.Sources[0].Binding != c.Sources[0].Binding {
+		t.Fatal("the binding must be kept with the source")
+	}
+	if p := back.Verify(); len(p) != 0 {
+		t.Fatal(p)
+	}
+}
+
+// dupParser gives two events the same position, as a parser with a bug would.
+type dupParser struct{}
+
+func (dupParser) Name() string { return "test-dup" }
+
+func (dupParser) Parse(r io.Reader, m source.Meta, emit source.Emit) (source.Stats, error) {
+	for range 2 {
+		e := event.Event{Kind: event.Exec, Time: time.Unix(1, 0), Cmd: "x"}
+		m.Stamp(&e, 1, 0, "same line")
+		if err := emit(e); err != nil {
+			return source.Stats{}, err
+		}
+	}
+	return source.Stats{Lines: 1}, nil
+}
+
+func init() { source.Register(dupParser{}) }
+
+func TestAddRefusesAParserThatRepeatsAnID(t *testing.T) {
+	c, _ := newCase(t)
+	before, sources := len(c.Events), len(c.Sources)
+	_, err := c.Add(write(t, t.TempDir(), "d.log", "x\n"), Options{Parser: "test-dup"})
+	if err == nil || !strings.Contains(err.Error(), "more than once") {
+		t.Fatalf("err %v", err)
+	}
+	if len(c.Events) != before || len(c.Sources) != sources {
+		t.Fatal("a refused file left something in the case")
+	}
 }

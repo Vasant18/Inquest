@@ -6,6 +6,7 @@ package casefile
 import (
 	"bufio"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -15,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -44,6 +46,8 @@ type Source struct {
 	Year   int          `json:"year,omitempty"`
 	Zone   string       `json:"zone,omitempty"`
 	Stats  source.Stats `json:"stats"`
+	// Binding ties the settings a file is parsed with to the file itself; see binding.
+	Binding string `json:"binding"`
 }
 
 // Case is a loaded case.
@@ -88,7 +92,9 @@ func Create(dir, name string, hosts map[string][]string) (*Case, error) {
 		}
 	}
 	c := &Case{Dir: dir, Meta: Meta{Name: name, Created: time.Now().UTC().Truncate(time.Second), Hosts: hosts}}
-	c.reindex()
+	if err := c.reindex(); err != nil {
+		return nil, err
+	}
 	if err := writeJSON(filepath.Join(dir, metaFile), c.Meta); err != nil {
 		return nil, err
 	}
@@ -125,13 +131,21 @@ func Open(dir string) (*Case, error) {
 			c.Events = append(c.Events, e)
 		}
 	}
-	c.reindex()
+	if err := c.reindex(); err != nil {
+		return nil, fmt.Errorf("%s: %w", eventsFile, err)
+	}
 	return c, nil
 }
 
-func (c *Case) reindex() {
+// reindex rebuilds the lookups. A repeated event ID is refused: Verify and
+// every citation go by ID, so two events with one ID would shadow each other.
+func (c *Case) reindex() error {
 	c.index = make(map[string]int, len(c.Events))
+	var dup error
 	for i, e := range c.Events {
+		if _, seen := c.index[e.ID]; seen && dup == nil {
+			dup = fmt.Errorf("event %s appears more than once", e.ID)
+		}
 		c.index[e.ID] = i
 	}
 	c.ips = map[string]string{}
@@ -142,6 +156,7 @@ func (c *Case) reindex() {
 			}
 		}
 	}
+	return dup
 }
 
 // HostOf returns the inventory host that owns an address, or "".
@@ -196,6 +211,7 @@ func (c *Case) Add(path string, o Options) (Source, error) {
 	}
 	s := Source{Path: abs, SHA256: sum, Size: size, Parser: o.Parser, Host: o.Host, Year: o.Year, Zone: o.Zone}
 	s.Label = c.label(s)
+	s.Binding = c.binding(s)
 	evs, stats, err := c.parse(s)
 	if err != nil {
 		return Source{}, fmt.Errorf("%s: %w", path, err)
@@ -204,11 +220,48 @@ func (c *Case) Add(path string, o Options) (Source, error) {
 		return Source{}, fmt.Errorf("%s: the case would hold more than %d events", path, MaxEvents)
 	}
 	s.Stats = stats
-	c.Sources = append(c.Sources, s)
-	c.Events = append(c.Events, evs...)
-	event.Sort(c.Events)
-	c.reindex()
+	merged := slices.Concat(c.Events, evs)
+	event.Sort(merged)
+	sources := append(slices.Clone(c.Sources), s)
+	old := *c
+	c.Events, c.Sources = merged, sources
+	if err := c.reindex(); err != nil {
+		*c = old
+		return Source{}, fmt.Errorf("%s: %w", path, err)
+	}
 	return s, nil
+}
+
+// binding is a hash over everything that decides how a file is read: its
+// digest, its label, and the parser, host, year, zone and host inventory used.
+// Verify re-parses with the recorded settings, so without this an edit to a
+// setting, with the events rewritten to match, would pass. It is not a secret:
+// someone who rewrites the whole case directory consistently can recompute it.
+func (c *Case) binding(s Source) string {
+	h := sha256.New()
+	h.Write([]byte("inquest source v1\x00"))
+	for _, f := range []string{s.SHA256, s.Label, s.Parser, s.Host, strconv.Itoa(s.Year), s.Zone, c.inventoryText()} {
+		var n [8]byte
+		binary.BigEndian.PutUint64(n[:], uint64(len(f)))
+		h.Write(n[:])
+		h.Write([]byte(f))
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// inventoryText is the host inventory in a fixed order.
+func (c *Case) inventoryText() string {
+	hosts := make([]string, 0, len(c.Meta.Hosts))
+	for h := range c.Meta.Hosts {
+		hosts = append(hosts, h)
+	}
+	slices.Sort(hosts)
+	var b strings.Builder
+	for _, h := range hosts {
+		addrs := c.Meta.Hosts[h]
+		fmt.Fprintf(&b, "%d:%s=%d:%s;", len(h), h, len(addrs), strings.Join(addrs, ","))
+	}
+	return b.String()
 }
 
 func (c *Case) label(s Source) string {
@@ -329,34 +382,52 @@ type Problem struct {
 	What   string `json:"what"`
 }
 
-// Verify re-reads every source and checks its digest and its events match
-// what the case holds.
+// Verify re-reads every source and checks its digest and settings, that the
+// events the case holds are exactly the ones the sources give, and that no
+// event ID is held twice.
 func (c *Case) Verify() []Problem {
 	var out []Problem
 	want := map[string]bool{}
+	held := map[string]int{}
+	for _, e := range c.Events {
+		held[e.ID]++
+	}
+	for id, n := range held {
+		if n > 1 {
+			out = append(out, Problem{What: fmt.Sprintf("event %s appears %d times", id, n)})
+		}
+	}
 	// Events of a source already reported as unreadable or changed are not
 	// reported again one by one.
 	failed := map[string]bool{}
+	total, allRead := 0, true
+	bad := func(label, what string) {
+		out = append(out, Problem{label, what})
+		failed[label] = true
+		allRead = false
+	}
 	for _, s := range c.Sources {
 		sum, size, _, err := digest(s.Path)
-		failed[s.Label] = true
 		switch {
 		case err != nil:
-			out = append(out, Problem{s.Label, "cannot be read: " + err.Error()})
+			bad(s.Label, "cannot be read: "+err.Error())
 			continue
 		case sum != s.SHA256:
-			out = append(out, Problem{s.Label, "has changed since it was taken: its digest is now " + sum[:16]})
+			bad(s.Label, "has changed since it was taken: its digest is now "+sum[:16])
 			continue
 		case size != s.Size:
-			out = append(out, Problem{s.Label, "has changed size"})
+			bad(s.Label, "has changed size")
+			continue
+		case s.Binding != c.binding(s):
+			bad(s.Label, "its settings (parser, host, year, zone, label or the host inventory) differ from what was recorded when it was taken")
 			continue
 		}
 		evs, _, err := c.parse(s)
 		if err != nil {
-			out = append(out, Problem{s.Label, "does not parse any more: " + err.Error()})
+			bad(s.Label, "does not parse any more: "+err.Error())
 			continue
 		}
-		failed[s.Label] = false
+		total += len(evs)
 		for _, e := range evs {
 			want[e.ID] = true
 			got, ok := c.Event(e.ID)
@@ -373,6 +444,9 @@ func (c *Case) Verify() []Problem {
 		if !want[e.ID] && !failed[e.Source] {
 			out = append(out, Problem{e.Source, fmt.Sprintf("event %s comes from no source", e.ID)})
 		}
+	}
+	if allRead && len(c.Events) != total {
+		out = append(out, Problem{What: fmt.Sprintf("the case holds %d events, but re-reading its sources gives %d", len(c.Events), total)})
 	}
 	if len(out) > 1000 {
 		out = append(out[:1000], Problem{What: fmt.Sprintf("and %d more", len(out)-1000)})
