@@ -68,15 +68,30 @@ the data.
 - Every rule reads events in time order and finds its neighbours by binary
   search, not by scanning; a test per rule feeds it a log built to be slow
   (hundreds of thousands of events) and requires seconds, not minutes.
-- A rule that fires more than `MaxFindings` times (1,000 by default) keeps the
-  strongest and says how many it left out, in one more low-severity finding
-  with `limited=yes`.
+- A rule that fires more than `MaxFindings` times (1,000 by default) has its
+  strongest findings reported, with the earliest finding of the rule and of
+  every host, and one more low-severity finding (`limited=yes`) saying how many
+  were left out. **Only the report is cut.** `detect.Analyse` returns every
+  finding as well, and lateral movement, incident assembly, onset, principals
+  and the blast radius all read that list, so a flood of cheap findings cannot
+  push the one that matters out of a conclusion. `detect.Run` returns the
+  report.
 - `mass-file-change` writes up at most 200 bursts per program, and says so when
   it stops. `archive-and-upload` checks at most 2,000 archiver runs per host,
   reads at most 5,000 events for one run, looks at 500 uploaders per archive
   and 1,000 events per uploader, reads the first 4 KiB and 128 words of a
-  command line, and follows an uploader's children three generations and
-  63 processes deep. Each cut is a finding (`limited=yes`), never silent.
+  command line word by word, and follows an uploader's children three
+  generations and 63 processes deep. Each cut is a finding (`limited=yes`),
+  never silent, and a cut is never taken as "no match":
+  - **A command line too long to read word by word, or cut by the parser**
+    (it ends `…[N more bytes]`), is searched as plain text for the archive's
+    path and its base name, up to 64 KiB. If part of it could not be read at
+    all, the upload is taken to name the archive, because that cannot be ruled
+    out. These matches carry `command_line_cut=yes` and a lower confidence
+    (0.6), and the report counts the command lines that were cut.
+  - **When an uploader has more children than there is room for,** the ones
+    that opened a connection are kept first, and the cut is reported; so is a
+    family whose last generation had children of its own.
 
 ## How `archive-and-upload` reads a command line
 

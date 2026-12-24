@@ -207,8 +207,19 @@ func Rules() []string {
 	return append(out, "lateral-movement")
 }
 
-// Run applies every rule to the case.
-func Run(in Input) []Finding {
+// Analysis is the rules' answer in two forms. All is every finding, which is
+// what lateral movement, incident assembly, onset, principals and the blast
+// radius read: no limit on what is reported may change what is concluded.
+// Reported is what a person is shown: a rule that fired more than MaxFindings
+// times has its strongest kept, with the earliest finding of every rule and of
+// every host, and one note saying how many were left out.
+type Analysis struct {
+	All      []Finding
+	Reported []Finding
+}
+
+// Analyse applies every rule to the case.
+func Analyse(in Input) Analysis {
 	// The rules read events in time order, so they are put in it here.
 	evs := slices.Clone(in.Events)
 	event.Sort(evs)
@@ -217,15 +228,126 @@ func Run(in Input) []Finding {
 		r.g = graph.Build(evs, nil)
 	}
 	r.prepare()
-	var out []Finding
+	var all []Finding
 	for _, ru := range firstStage {
 		if r.cfg.Disable[ru.name] {
 			continue
 		}
-		out = append(out, r.capFindings(ru.name, finish(ru.name, ru.fn(r)))...)
+		all = append(all, finish(ru.name, ru.fn(r))...)
 	}
 	if !r.cfg.Disable["lateral-movement"] {
-		out = append(out, r.capFindings("lateral-movement", finish("lateral-movement", r.lateralMovement(out)))...)
+		// Lateral movement reads every first-stage finding, not a capped list.
+		all = append(all, finish("lateral-movement", r.lateralMovement(all))...)
+	}
+	sort.SliceStable(all, func(i, j int) bool {
+		a, b := all[i], all[j]
+		if !a.First.Equal(b.First) {
+			return a.First.Before(b.First)
+		}
+		if a.Rule != b.Rule {
+			return a.Rule < b.Rule
+		}
+		return a.ID < b.ID
+	})
+	return Analysis{All: all, Reported: r.report(all)}
+}
+
+// Run applies every rule to the case and returns what a report lists.
+func Run(in Input) []Finding { return Analyse(in).Reported }
+
+// maxHostsKept bounds the hosts a report adds findings for.
+var maxHostsKept = 2000
+
+// report caps each rule's findings at MaxFindings, strongest first, but keeps
+// the earliest finding of each rule and of each host, and the earliest strong
+// one of each host, so a flood cannot cap away where an attack began. A note
+// per rule says what was left out.
+func (r *run) report(all []Finding) []Finding {
+	byRule := map[string][]int{}
+	var rules []string
+	for i, f := range all {
+		if _, ok := byRule[f.Rule]; !ok {
+			rules = append(rules, f.Rule)
+		}
+		byRule[f.Rule] = append(byRule[f.Rule], i)
+	}
+	keep := make([]bool, len(all))
+	capped := map[string]bool{}
+	for _, rule := range rules {
+		idx := byRule[rule]
+		if len(idx) <= r.cfg.MaxFindings {
+			for _, i := range idx {
+				keep[i] = true
+			}
+			continue
+		}
+		capped[rule] = true
+		keep[idx[0]] = true // the earliest of the rule: all is in time order
+		strongest := slices.Clone(idx)
+		sort.SliceStable(strongest, func(a, b int) bool {
+			if all[strongest[a]].Severity != all[strongest[b]].Severity {
+				return all[strongest[a]].Severity > all[strongest[b]].Severity
+			}
+			return all[strongest[a]].First.Before(all[strongest[b]].First)
+		})
+		for _, i := range strongest[:r.cfg.MaxFindings] {
+			keep[i] = true
+		}
+	}
+	// The earliest finding of each host, and its earliest strong one.
+	firstOf, firstStrong := map[string]int{}, map[string]int{}
+	for i, f := range all {
+		if f.Attrs["limited"] == "yes" {
+			continue
+		}
+		if _, ok := firstOf[f.Host]; !ok {
+			firstOf[f.Host] = i
+		}
+		if _, ok := firstStrong[f.Host]; !ok && f.Strong() {
+			firstStrong[f.Host] = i
+		}
+	}
+	hosts := make([]string, 0, len(firstOf))
+	for h := range firstOf {
+		hosts = append(hosts, h)
+	}
+	sort.Strings(hosts)
+	for n, h := range hosts {
+		if n >= maxHostsKept {
+			break
+		}
+		keep[firstOf[h]] = true
+		if i, ok := firstStrong[h]; ok {
+			keep[i] = true
+		}
+	}
+	var out []Finding
+	for i, f := range all {
+		if keep[i] {
+			out = append(out, f)
+		}
+	}
+	for _, rule := range rules {
+		if !capped[rule] {
+			continue
+		}
+		var left []Finding
+		for _, i := range byRule[rule] {
+			if !keep[i] {
+				left = append(left, all[i])
+			}
+		}
+		if len(left) == 0 {
+			continue
+		}
+		note := Finding{
+			Rule: rule, Severity: Low, Stage: left[0].Stage, Technique: left[0].Technique, Host: left[0].Host, Confidence: 1,
+			Summary: fmt.Sprintf("%s produced %d findings; %d are listed and %d are not shown (every one is still used to assemble incidents)", rule, len(byRule[rule]), len(byRule[rule])-len(left), len(left)),
+			First:   left[0].First, Last: left[len(left)-1].Last, Count: len(left),
+			Events: slices.Clone(left[0].Events[:min(len(left[0].Events), 3)]),
+			Attrs:  map[string]string{"limited": "yes", "dropped": fmt.Sprint(len(left))},
+		}
+		out = append(out, finish(rule, []Finding{note})...)
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		a, b := out[i], out[j]
@@ -238,30 +360,6 @@ func Run(in Input) []Finding {
 		return a.ID < b.ID
 	})
 	return out
-}
-
-// capFindings keeps the strongest MaxFindings findings of a rule, and says how
-// many it left out in one more finding. A log that makes a rule fire a million
-// times is not made to fill a report.
-func (r *run) capFindings(rule string, fs []Finding) []Finding {
-	if len(fs) <= r.cfg.MaxFindings {
-		return fs
-	}
-	sort.SliceStable(fs, func(i, j int) bool {
-		if fs[i].Severity != fs[j].Severity {
-			return fs[i].Severity > fs[j].Severity
-		}
-		return fs[i].First.Before(fs[j].First)
-	})
-	kept, left := fs[:r.cfg.MaxFindings], fs[r.cfg.MaxFindings:]
-	note := Finding{
-		Rule: rule, Severity: Low, Stage: left[0].Stage, Technique: left[0].Technique, Host: left[0].Host, Confidence: 1,
-		Summary: fmt.Sprintf("%s produced %d findings; the strongest %d are kept and %d are not shown", rule, len(fs), r.cfg.MaxFindings, len(left)),
-		First:   left[0].First, Last: left[len(left)-1].Last, Count: len(left),
-		Events: slices.Clone(left[0].Events[:min(len(left[0].Events), 3)]),
-		Attrs:  map[string]string{"limited": "yes", "dropped": fmt.Sprint(len(left))},
-	}
-	return append(slices.Clone(kept), finish(rule, []Finding{note})...)
 }
 
 func finish(rule string, fs []Finding) []Finding {

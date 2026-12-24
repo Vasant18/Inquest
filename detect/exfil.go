@@ -34,8 +34,13 @@ const (
 	connectScanCap = 1000 // events looked at for one uploader process
 	descendantCap  = 64   // processes in an uploader's family, itself included
 	descendantDeep = 3    // generations of them
-	cmdLookAt      = 4096 // bytes of a command line that are read
+	cmdLookAt      = 4096 // bytes of a command line that are read word by word
 	fieldCap       = 128  // words of a command line that are read
+	// hardCmdLimit is how much of a command line is searched as plain text when
+	// it was too long to read word by word.
+	hardCmdLimit = 64 << 10
+	// familyScan is how many children of one level of an uploader's family are looked at.
+	familyScan = 20000
 )
 
 type procKey struct {
@@ -52,6 +57,10 @@ type upload struct {
 	// elements of all arguments, for a name that cannot be resolved.
 	paths map[string]bool
 	bases map[string]bool
+	// cut is set when the command line was too long to read word by word, and
+	// unseen when part of it could not be read at all: it was cut by the parser
+	// or is longer than hardCmdLimit. Neither is taken as "does not name it".
+	cut, unseen bool
 }
 
 // exfilIndex holds the events a search needs, each list in time order.
@@ -60,6 +69,8 @@ type exfilIndex struct {
 	children  map[procKey][]*event.Event
 	uploaders map[string][]*upload
 	execs     []*event.Event
+	// netPID are the processes that opened any connection.
+	netPID map[procKey]bool
 }
 
 // seekTime is the position of the first event at or after t.
@@ -72,22 +83,27 @@ func uploadsFrom(us []*upload, t time.Time) int {
 }
 
 // shellFields splits a command line into words the way a shell would: quotes
-// group, a backslash escapes. It reads at most cmdLookAt bytes and fieldCap words.
-func shellFields(s string, max int) []string {
+// group, a backslash escapes. It reads at most cmdLookAt bytes and max words,
+// and says whether it stopped before the end.
+func shellFields(s string, max int) (fields []string, cut bool) {
 	if len(s) > cmdLookAt {
-		s = s[:cmdLookAt]
+		s, cut = s[:cmdLookAt], true
 	}
-	var out []string
 	var cur strings.Builder
 	in, started := byte(0), false
 	flush := func() {
-		if started && len(out) < max {
-			out = append(out, cur.String())
+		if started && len(fields) < max {
+			fields = append(fields, cur.String())
 		}
 		cur.Reset()
 		started = false
 	}
-	for i := 0; i < len(s) && len(out) < max; i++ {
+	for i := 0; i < len(s); i++ {
+		if len(fields) >= max {
+			// More input is left once the words are used up, unless it is only space.
+			cut = cut || strings.TrimSpace(s[i:]) != ""
+			break
+		}
 		c := s[i]
 		switch {
 		case in == '\'':
@@ -120,7 +136,7 @@ func shellFields(s string, max int) []string {
 		}
 	}
 	flush()
-	return out
+	return fields, cut
 }
 
 // names are the program names an exec goes by: the file it ran, the first word
@@ -135,7 +151,7 @@ func names(e *event.Event) []string {
 		}
 	}
 	add(e.Exe)
-	if f := shellFields(e.Cmd, 1); len(f) > 0 {
+	if f, _ := shellFields(e.Cmd, 1); len(f) > 0 {
 		add(f[0])
 	}
 	add(e.Attr("comm"))
@@ -177,7 +193,11 @@ func argCandidates(tok string) []string {
 func classify(e *event.Event) (*upload, bool) {
 	ns := names(e)
 	u := &upload{e: e, paths: map[string]bool{}, bases: map[string]bool{}}
-	fields := shellFields(e.Cmd, fieldCap)
+	fields, cut := shellFields(e.Cmd, fieldCap)
+	u.cut = cut
+	if _, parserCut := event.Truncated(e.Cmd); parserCut || len(e.Cmd) > hardCmdLimit {
+		u.cut, u.unseen = true, true
+	}
 	switch {
 	case anyOf(ns, uploaders):
 	case anyOf(ns, interpreters):
@@ -186,7 +206,9 @@ func classify(e *event.Event) (*upload, bool) {
 		var script []string
 		for i := 0; i+1 < len(fields); i++ {
 			if fields[i] == "-c" {
-				script = shellFields(fields[i+1], fieldCap)
+				var scriptCut bool
+				script, scriptCut = shellFields(fields[i+1], fieldCap)
+				u.cut = u.cut || scriptCut
 				break
 			}
 		}
@@ -223,16 +245,33 @@ func classify(e *event.Event) (*upload, bool) {
 }
 
 // names the archive: its resolved path, or, when the archive's own path could
-// not be made absolute, its last element.
-func (u *upload) names(made *event.Event) bool {
+// not be made absolute, its last element. coarse is set when the answer rests
+// on a command line that was too long to read word by word: the archive's path
+// or name is found as plain text in it, or, if part of the line could not be
+// read at all, it is assumed to be named, because it cannot be ruled out.
+func (u *upload) names(made *event.Event) (hit, coarse bool) {
 	if path.IsAbs(made.Path) {
-		return u.paths[path.Clean(made.Path)]
+		if u.paths[path.Clean(made.Path)] {
+			return true, false
+		}
+	} else if u.bases[path.Base(path.Clean(made.Path))] {
+		return true, false
 	}
-	return u.bases[path.Base(path.Clean(made.Path))]
+	if !u.cut {
+		return false, false
+	}
+	cmd := u.e.Cmd
+	if len(cmd) > hardCmdLimit {
+		cmd = cmd[:hardCmdLimit]
+	}
+	if clean := path.Clean(made.Path); strings.Contains(cmd, clean) || strings.Contains(cmd, path.Base(clean)) {
+		return true, true
+	}
+	return u.unseen, u.unseen
 }
 
 func (r *run) indexExfil() *exfilIndex {
-	x := &exfilIndex{byProc: map[procKey][]*event.Event{}, children: map[procKey][]*event.Event{}, uploaders: map[string][]*upload{}}
+	x := &exfilIndex{byProc: map[procKey][]*event.Event{}, children: map[procKey][]*event.Event{}, uploaders: map[string][]*upload{}, netPID: map[procKey]bool{}}
 	r.each(func(e *event.Event) {
 		switch e.Kind {
 		case event.Exec:
@@ -246,6 +285,9 @@ func (r *run) indexExfil() *exfilIndex {
 		case event.FileRead, event.FileWrite, event.FileCreate, event.NetConn:
 			if e.PID > 0 {
 				x.byProc[procKey{e.Host, e.PID}] = append(x.byProc[procKey{e.Host, e.PID}], e)
+				if e.Kind == event.NetConn {
+					x.netPID[procKey{e.Host, e.PID}] = true
+				}
 			}
 		}
 	})
@@ -253,34 +295,67 @@ func (r *run) indexExfil() *exfilIndex {
 }
 
 // family is a process and what it started inside the window, with the exec
-// that started each.
-func (x *exfilIndex) family(u *event.Event) (pids []int, execOf map[int]*event.Event) {
+// that started each. When there is room for only some of them, those that
+// opened a connection come first, so what is dropped is the least useful; and
+// when anything is left out, truncated says so.
+func (x *exfilIndex) family(u *event.Event) (pids []int, execOf map[int]*event.Event, truncated bool) {
 	execOf = map[int]*event.Event{}
 	seen := map[int]bool{u.PID: true}
 	pids = []int{u.PID}
 	frontier := []int{u.PID}
 	end := u.Time.Add(uploadConnect)
-	for depth := 0; depth < descendantDeep; depth++ {
-		var next []int
+	children := func(pid int) []*event.Event {
+		kids := x.children[procKey{u.Host, pid}]
+		i := seekTime(kids, u.Time)
+		j := i
+		for j < len(kids) && !kids[j].Time.After(end) {
+			j++
+		}
+		return kids[i:j]
+	}
+	for depth := 0; depth < descendantDeep && len(frontier) > 0; depth++ {
+		var level []*event.Event
 		for _, p := range frontier {
-			kids := x.children[procKey{u.Host, p}]
-			for i := seekTime(kids, u.Time); i < len(kids) && !kids[i].Time.After(end) && len(pids) < descendantCap; i++ {
-				if k := kids[i]; k.PID > 0 && !seen[k.PID] {
+			for _, k := range children(p) {
+				if len(level) >= familyScan {
+					truncated = true
+					break
+				}
+				if k.PID > 0 && !seen[k.PID] {
 					seen[k.PID] = true
-					pids, next = append(pids, k.PID), append(next, k.PID)
-					execOf[k.PID] = k
+					level = append(level, k)
 				}
 			}
 		}
-		frontier = next
+		sort.SliceStable(level, func(i, j int) bool {
+			return x.netPID[procKey{u.Host, level[i].PID}] && !x.netPID[procKey{u.Host, level[j].PID}]
+		})
+		room := descendantCap - len(pids)
+		if len(level) > room {
+			truncated, level = true, level[:max(room, 0)]
+		}
+		frontier = frontier[:0]
+		for _, k := range level {
+			pids = append(pids, k.PID)
+			execOf[k.PID] = k
+			frontier = append(frontier, k.PID)
+		}
 	}
-	return pids, execOf
+	// Anything the last generation started is out of reach.
+	for _, p := range frontier {
+		if len(children(p)) > 0 {
+			truncated = true
+			break
+		}
+	}
+	return pids, execOf, truncated
 }
 
 // limits counts what a host's search left out.
 type limits struct {
-	skipped, scanCut, uploadCut, connectCut int
-	first                                   *event.Event
+	skipped, scanCut, uploadCut, connectCut, cmdCut int
+	first                                           *event.Event
+	cutSeen                                         map[*event.Event]bool
 }
 
 // archiveAndUpload: a program packs many files into one archive, and soon
@@ -342,7 +417,18 @@ func (r *run) archiveAndUpload() []Finding {
 				break
 			}
 			u := ups[i]
-			if !u.names(made) {
+			if u.cut {
+				l := limit(a.Host, a)
+				if l.cutSeen == nil {
+					l.cutSeen = map[*event.Event]bool{}
+				}
+				if !l.cutSeen[u.e] {
+					l.cutSeen[u.e] = true
+					l.cmdCut++
+				}
+			}
+			hit, coarse := u.names(made)
+			if !hit {
 				continue
 			}
 			conn, via, truncated := r.uploadConnection(x, u.e)
@@ -368,6 +454,10 @@ func (r *run) archiveAndUpload() []Finding {
 				f.Confidence = 0.6
 				f.Attrs["via"] = "interpreter"
 			}
+			if coarse {
+				f.Confidence = 0.6
+				f.Attrs["command_line_cut"] = "yes"
+			}
 			if via != nil {
 				f.Attrs["connected_by"] = fmt.Sprint(conn.PID)
 			}
@@ -383,10 +473,10 @@ func (r *run) archiveAndUpload() []Finding {
 	for _, h := range hosts {
 		l := cut[h]
 		f := r.newFinding(Low, Exfil, "T1560", h,
-			fmt.Sprintf("archive-and-upload was cut short on %s: %d archiver runs were not checked (the limit is %d a host), and %d searches stopped early (reads %d, uploaders %d, connections %d)",
-				h, l.skipped, r.cfg.ArchiveCandidates, l.scanCut+l.uploadCut+l.connectCut, l.scanCut, l.uploadCut, l.connectCut), []*event.Event{l.first})
+			fmt.Sprintf("archive-and-upload was cut short on %s: %d archiver runs were not checked (the limit is %d a host), %d searches stopped early (reads %d, uploaders %d, connections and the processes uploaders started %d), and %d upload command lines were too long to read in full (those are matched as plain text)",
+				h, l.skipped, r.cfg.ArchiveCandidates, l.scanCut+l.uploadCut+l.connectCut, l.scanCut, l.uploadCut, l.connectCut, l.cmdCut), []*event.Event{l.first})
 		f.Confidence = 1
-		f.Attrs = map[string]string{"limited": "yes", "archivers_skipped": fmt.Sprint(l.skipped)}
+		f.Attrs = map[string]string{"limited": "yes", "archivers_skipped": fmt.Sprint(l.skipped), "command_lines_cut": fmt.Sprint(l.cmdCut)}
 		out = append(out, f)
 	}
 	return out
@@ -396,7 +486,7 @@ func (r *run) archiveAndUpload() []Finding {
 // started, opened soon after it began. It also says when it stopped looking
 // because of a limit.
 func (r *run) uploadConnection(x *exfilIndex, u *event.Event) (conn, via *event.Event, truncated bool) {
-	pids, execOf := x.family(u)
+	pids, execOf, truncated := x.family(u)
 	end := u.Time.Add(uploadConnect)
 	for _, pid := range pids {
 		list := x.byProc[procKey{u.Host, pid}]

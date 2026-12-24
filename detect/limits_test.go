@@ -6,40 +6,8 @@ import (
 	"time"
 
 	"github.com/Vasant18/inquest/event"
+	"github.com/Vasant18/inquest/graph"
 )
-
-func finding(rule string, sev Severity, at time.Duration, id string) Finding {
-	return Finding{Rule: rule, Severity: sev, Stage: Execution, Technique: "T1", Host: "web1", First: t0.Add(at), Last: t0.Add(at + time.Second), Events: []string{id, id + "b"}}
-}
-
-func TestAFloodOfFindingsIsCutToTheStrongestAndSaid(t *testing.T) {
-	r := &run{cfg: Config{MaxFindings: 3}.withDefaults()}
-	r.cfg.MaxFindings = 3
-	fs := []Finding{
-		finding("x", Low, 0, "a"), finding("x", High, 5*time.Hour, "b"), finding("x", Medium, time.Hour, "c"),
-		finding("x", High, time.Hour, "d"), finding("x", Low, 2*time.Hour, "e"), finding("x", Critical, 9*time.Hour, "f"),
-	}
-	got := r.capFindings("x", fs)
-	if len(got) != 4 {
-		t.Fatalf("three kept and a note: %d", len(got))
-	}
-	for i, id := range []string{"f", "d", "b"} {
-		if got[i].Events[0] != id {
-			t.Errorf("kept %d is %s, want %s", i, got[i].Events[0], id)
-		}
-	}
-	n := got[3]
-	if n.Severity != Low || n.Strong() || n.Attrs["limited"] != "yes" || n.Attrs["dropped"] != "3" || n.Count != 3 || n.Rule != "x" || n.ID == "" || len(n.Events) != 2 {
-		t.Fatalf("%+v", n)
-	}
-	// Exactly the limit is not a flood.
-	if got := r.capFindings("x", fs[:3]); len(got) != 3 {
-		t.Fatalf("%d", len(got))
-	}
-	if r.cfg.MaxFindings != 3 || (Config{}).withDefaults().MaxFindings != 1000 {
-		t.Fatal("a thousand by default")
-	}
-}
 
 func TestARuleThatFiresTooOftenIsCutInARun(t *testing.T) {
 	b := newTB(t)
@@ -195,5 +163,115 @@ func TestDownloadAndRunCountsEveryDownloadInTheWindow(t *testing.T) {
 	fs := only(b.run(), "download-and-run")
 	if len(fs) != 1 || fs[0].Count != 81 || len(fs[0].Events) != MaxEvents {
 		t.Fatalf("%d findings: %+v", len(fs), fs)
+	}
+}
+
+func finding(rule string, sev Severity, host string, at time.Duration, id string) Finding {
+	return Finding{Rule: rule, Severity: sev, Stage: Execution, Technique: "T1", Host: host, Confidence: 0.9, First: t0.Add(at), Last: t0.Add(at + time.Second), Events: []string{id, id + "b"}}
+}
+
+func reportOf(max int, fs ...Finding) (listed map[string]bool, notes []Finding) {
+	r := &run{cfg: Config{MaxFindings: max}.withDefaults()}
+	listed = map[string]bool{}
+	for _, f := range r.report(fs) {
+		if f.Attrs["limited"] == "yes" {
+			notes = append(notes, f)
+			continue
+		}
+		listed[f.Events[0]] = true
+	}
+	return listed, notes
+}
+
+func TestAReportKeepsTheStrongestAndSaysWhatItLeftOut(t *testing.T) {
+	old := maxHostsKept
+	maxHostsKept = 0
+	defer func() { maxHostsKept = old }()
+	fs := []Finding{
+		finding("x", Low, "h1", 0, "a"), finding("x", High, "h1", 5*time.Hour, "b"), finding("x", Medium, "h1", time.Hour, "c"),
+		finding("x", High, "h1", time.Hour, "d"), finding("x", Low, "h1", 2*time.Hour, "e"), finding("x", Critical, "h1", 9*time.Hour, "f"),
+	}
+	listed, notes := reportOf(2, fs...)
+	// Two strongest (f, then the earlier of the Highs), and the earliest of the rule though it is the weakest.
+	for id, want := range map[string]bool{"f": true, "d": true, "a": true, "b": false, "c": false, "e": false} {
+		if listed[id] != want {
+			t.Errorf("finding %s listed: %v", id, listed[id])
+		}
+	}
+	if len(notes) != 1 || notes[0].Severity != Low || notes[0].Strong() || notes[0].Attrs["dropped"] != "3" || notes[0].Count != 3 || notes[0].Rule != "x" || notes[0].ID == "" {
+		t.Fatalf("%+v", notes)
+	}
+	// Exactly the limit is not a flood.
+	if _, notes := reportOf(6, fs...); len(notes) != 0 {
+		t.Error("six findings under a limit of six")
+	}
+	if listed, notes := reportOf(3, fs...); len(notes) != 1 || notes[0].Attrs["dropped"] != "2" || !listed["a"] || !listed["f"] {
+		t.Errorf("a limit of three: %+v", notes)
+	}
+}
+
+func TestAReportKeepsTheFirstFindingOfEveryHostAndItsFirstStrongOne(t *testing.T) {
+	fs := []Finding{
+		// h1 begins with a weak finding, and its first strong one is later than many strong ones elsewhere.
+		finding("x", Low, "h1", 0, "w1"), finding("x", High, "h1", 10*time.Hour, "s1"),
+		finding("x", High, "h2", time.Hour, "a"), finding("x", High, "h3", 2*time.Hour, "b"), finding("x", High, "h4", 3*time.Hour, "c"),
+		finding("x", Low, "h5", 4*time.Hour, "w5"),
+		// A note about a limit is not a host's first finding.
+		{Rule: "x", Severity: Low, Host: "h6", First: t0.Add(30 * time.Minute), Last: t0.Add(31 * time.Minute), Confidence: 1, Events: []string{"note"}, Attrs: map[string]string{"limited": "yes"}},
+		finding("x", Low, "h6", 20*time.Hour, "w6"),
+	}
+	listed, _ := reportOf(1, fs...)
+	for id, want := range map[string]bool{"w1": true, "s1": true, "w5": true, "w6": true, "a": true} {
+		if listed[id] != want {
+			t.Errorf("%s listed: %v", id, listed[id])
+		}
+	}
+	// A report adds findings for at most maxHostsKept hosts, in name order.
+	old := maxHostsKept
+	maxHostsKept = 2
+	defer func() { maxHostsKept = old }()
+	listed, _ = reportOf(1, fs...)
+	if !listed["w1"] || !listed["s1"] || listed["w5"] || listed["w6"] {
+		t.Errorf("only the first two hosts get one each: %v", listed)
+	}
+}
+
+// A flood of the rule that marks the host as compromised, earlier than the
+// real attack, so that the report's cap leaves the real finding out.
+func TestLateralMovementReadsEveryFindingNotTheReport(t *testing.T) {
+	old := maxHostsKept
+	maxHostsKept = 0 // the report may not rescue the finding by keeping a host's first
+	defer func() { maxHostsKept = old }()
+	b := newTB(t)
+	for i := 0; i < 20; i++ {
+		ip := fmt.Sprintf("198.51.100.%d", 100+i)
+		at := h(26) + time.Duration(i)*time.Minute
+		for j := 0; j < 12; j++ {
+			b.add(at+time.Duration(j)*time.Second, event.AuthFail, event.Event{Host: "app1", User: "root", SrcIP: ip, Attrs: kv{"service": "sshd"}})
+		}
+		b.add(at+30*time.Second, event.AuthOK, event.Event{Host: "app1", User: "deploy", SrcIP: ip, Attrs: kv{"service": "sshd"}})
+	}
+	// The real attack on web1, later, then a hop to db1.
+	for j := 0; j < 12; j++ {
+		b.add(h(30)+time.Duration(j)*time.Second, event.AuthFail, event.Event{User: "root", SrcIP: "198.51.100.7", Attrs: kv{"service": "sshd"}})
+	}
+	b.add(h(30)+2*time.Minute, event.AuthOK, event.Event{User: "deploy", SrcIP: "198.51.100.7", PID: 1240, Attrs: kv{"service": "sshd"}})
+	b.add(h(31), event.NetConn, event.Event{SrcIP: "10.0.0.11", DstIP: "10.0.0.12", DstPort: 22, Attrs: kv{"direction": "out"}})
+	b.add(h(31)+time.Second, event.AuthOK, event.Event{Host: "db1", User: "deploy", SrcIP: "10.0.0.11", PID: 77, Attrs: kv{"service": "sshd"}})
+	evs := append([]event.Event(nil), b.evs...)
+	evs = append(evs, event.Event{ID: "pad0", Time: t0, Kind: event.BackupSnapshot, Host: "pad"}, event.Event{ID: "pad1", Time: t0.Add(h(72)), Kind: event.BackupSnapshot, Host: "pad"})
+	event.Sort(evs)
+	an := Analyse(Input{Events: evs, Graph: graph.Build(evs, hosts), Config: Config{MaxFindings: 5}})
+	web1 := 0
+	for _, f := range an.Reported {
+		if f.Rule == "brute-force-then-login" && f.Host == "web1" {
+			web1++
+		}
+	}
+	if web1 != 0 {
+		t.Fatal("the flood should have capped the real brute-force finding out of the report")
+	}
+	if len(only(an.All, "brute-force-then-login")) != 21 || len(only(an.All, "lateral-movement")) != 1 || len(only(an.Reported, "lateral-movement")) != 1 {
+		t.Fatalf("%d brute-force findings, %d lateral moves for analysis, %d in the report", len(only(an.All, "brute-force-then-login")), len(only(an.All, "lateral-movement")), len(only(an.Reported, "lateral-movement")))
 	}
 }
