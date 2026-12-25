@@ -3,7 +3,7 @@ module github.com/Vasant18/inquest
 go 1.27.4
 
 require (
-	github.com/Vasant18/wayne v0.0.0
+	github.com/Vasant18/wayne v0.1.0
 	github.com/anthropics/anthropic-sdk-go v1.84.0
 )
 
@@ -26,5 +26,3 @@ require (
 	go.yaml.in/yaml/v4 v4.0.0-rc.2 // indirect
 	golang.org/x/sync v0.16.0 // indirect
 )
-
-replace github.com/Vasant18/wayne => ../wayne
