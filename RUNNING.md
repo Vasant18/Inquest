@@ -1,31 +1,38 @@
 # Running
 
-Everything here is offline and uses the Go standard library, plus the `wayne`
-module beside this one (`../wayne`) for the investigator.
+Everything here runs offline once the modules are fetched. Inquest uses the Go
+standard library and the tagged [WAYNE](https://github.com/Vasant18/Wayne) module
+for the investigator; `go build` fetches it. To work on both together, see
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ```sh
-go vet ./...
-go test -short ./...        # about 12 seconds
+make test                   # go vet, go test -short ./..., and the collection script's tests
 go test ./...               # adds the longer stress cases
 go test -race -short ./detect ./incident ./query ./mcp ./check ./agent ./report ./cli
+sh examples/test-collect.sh # the collection script against a hostile fixture, no root needed
 ```
+
+The shell tests run under macOS, Debian and busybox. Without `python3` or `perl`
+the collection script copies nothing, and the tests then check just that.
 
 ## The commands
 
-```sh
-go build -o inquest ./cmd/inquest
-go build -o inquest-sim ./cmd/inquest-sim
-go build -o inquest-eval ./cmd/inquest-eval
+`sh examples/drill.sh [SCENARIO]` runs all of this on a simulated incident and
+writes the report. By hand:
 
-./inquest-sim -scenario ransomware -seed 1 -out /tmp/ev      # raw logs, hosts.json, truth.json
-./inquest ingest -case /tmp/case -name demo -hosts /tmp/ev/hosts.json \
+```sh
+make build                  # inquest, inquest-sim and inquest-eval in bin/
+export PATH="$PWD/bin:$PATH"
+
+inquest-sim -scenario ransomware -seed 1 -out /tmp/ev      # raw logs, hosts.json, truth.json
+inquest ingest -case /tmp/case -name demo -hosts /tmp/ev/hosts.json \
   '/tmp/ev/files1/audit.log#parser=auditd,host=files1,year=2026,zone=UTC' \
   '/tmp/ev/files1/auth.log#parser=authlog,host=files1,year=2026' \
   /tmp/ev/zeek/conn.log /tmp/ev/backups.jsonl /tmp/ev/indicators.csv
-./inquest verify -case /tmp/case
-./inquest incidents -case /tmp/case
-./inquest report -case /tmp/case
-./inquest-eval -seeds 3 -v
+inquest verify -case /tmp/case
+inquest incidents -case /tmp/case
+inquest report -case /tmp/case
+inquest-eval -seeds 3 -v
 ```
 
 A file's settings follow `#` and are comma separated: `parser`, `host`, `year`,
