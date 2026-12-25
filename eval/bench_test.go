@@ -150,4 +150,3 @@ func BenchmarkQueries(b *testing.B) {
 		}
 	})
 }
-
