@@ -28,6 +28,8 @@ ln -s "$T/secret.txt" "$T/log/auth.log.3"
 ln -s "$T/secret.txt" "$T/log/secure"
 NL="$(printf '\nx')"
 printf 'odd name\n' >"$T/log/auth.log.7$NL"
+mkdir "$T/log/auth.log.5"
+mkfifo "$T/log/auth.log.6"
 printf 'zeek conn\n' >"$T/zeek/conn.log"
 ln -s "$T/secret.txt" "$T/zeek/dns.log"
 printf '%s\n' "$SECRET" >"$T/zeekother/conn.log"
@@ -35,6 +37,17 @@ ln -s "$T/zeekother" "$T/zeeklink"
 
 export INQUEST_COLLECT_AUDIT_DIR="$T/audit" INQUEST_COLLECT_LOG_DIR="$T/log"
 export INQUEST_COLLECT_ZEEK_DIRS="$T/zeeklink:$T/zeek"
+
+HAVE_OPENER=0
+{ command -v python3 >/dev/null 2>&1 || command -v perl >/dev/null 2>&1; } && HAVE_OPENER=1
+if [ "$HAVE_OPENER" = 0 ]; then
+  sh "$SCRIPT" -o "$T/closed" >"$T/closed.txt" 2>&1
+  check "with neither python3 nor perl the script succeeds but copies no log" $?
+  [ ! -e "$T/closed"/evidence-*/audit.log ] && [ ! -e "$T/closed"/evidence-*/auth.log ]; check "no log was copied" $?
+  grep -q "no log can be opened safely" "$T/closed.txt"; check "and it says why" $?
+  echo "all passed (only the fail-closed case ran: no python3 or perl here)"
+  exit 0
+fi
 
 # 1. A normal run.
 OUT="$T/out"
@@ -59,6 +72,7 @@ tar -xzOf "$ARCH" 2>/dev/null | grep -q "$SECRET"; [ $? -ne 0 ]; check "nor in t
 [ "$(cat "$EV/auth.log.2" 2>/dev/null)" = "rotated two" ]; check "a rotated .gz is decompressed under its plain name" $?
 [ ! -e "$EV/audit.log.1" ] && [ ! -e "$EV/auth.log.3" ] && [ ! -e "$EV/secure" ]; check "symlinked logs are skipped" $?
 [ "$(ls "$EV" | grep -c 'auth.log.7')" = 0 ]; check "a file name with a newline in it is skipped" $?
+[ ! -e "$EV/auth.log.5" ] && [ ! -e "$EV/auth.log.6" ]; check "a directory and a named pipe that match a log name are skipped without hanging" $?
 [ -f "$EV/zeek-conn.log" ] && [ ! -e "$EV/zeek-dns.log" ]; check "Zeek: the real directory is used, a symlinked file is skipped" $?
 grep -q "skipped .*symlink" "$T/run.txt"; check "the output says what was skipped and why" $?
 
@@ -81,6 +95,38 @@ ln -s "$T/logother" "$T/loglink"
 INQUEST_COLLECT_LOG_DIR="$T/loglink" sh "$SCRIPT" -o "$T/out2" >"$T/out2.txt" 2>&1
 grep -rq "$SECRET" "$T/out2"; [ $? -ne 0 ]; check "a symlinked log directory is skipped, its files are not collected" $?
 grep -q "skipped .*loglink" "$T/out2.txt"; check "and the output says so" $?
+
+# 5c. A file swapped for a symlink after it was checked and before it is opened.
+# The test copy of the script pauses once before the first open and the fixture
+# is swapped while it waits.
+inject() { awk -v pat="$1" -v line="$2" '{ if (!done && index($0, pat) > 0) { print line; done = 1 } print }' "$SCRIPT"; }
+mkdir -p "$T/r/audit" "$T/r/log"
+printf 'type=SYSCALL msg=audit(1:1): fake\n' >"$T/r/audit/audit.log"
+printf 'auth line\n' >"$T/r/log/auth.log"
+printf 'auth one\n' >"$T/r/log/auth.log.1"
+inject 'if ! safe_cat "$dir" "$base"' '[ -e "$INQUEST_TEST_READY" ] || { : >"$INQUEST_TEST_READY"; sleep 2; }' >"$T/race.sh"
+INQUEST_COLLECT_AUDIT_DIR="$T/r/audit" INQUEST_COLLECT_LOG_DIR="$T/r/log" INQUEST_COLLECT_ZEEK_DIRS="$T/none" \
+  INQUEST_TEST_READY="$T/ready" sh "$T/race.sh" -o "$T/raceout" >"$T/race.txt" 2>&1 &
+RACE=$!
+n=0; while [ ! -e "$T/ready" ] && [ $n -lt 100 ]; do sleep 0.1; n=$((n + 1)); done
+for f in "$T/r/audit/audit.log" "$T/r/log/auth.log" "$T/r/log/auth.log.1"; do
+  ln -s "$T/secret.txt" "$f.swap" && mv -f "$f.swap" "$f"
+done
+wait "$RACE"
+[ -e "$T/ready" ]; check "the race test reached the point between the check and the open" $?
+grep -rq "$SECRET" "$T/raceout"; [ $? -ne 0 ]; check "a file swapped for a symlink in that window is not read" $?
+grep -q "skipped .*audit.log" "$T/race.txt"; check "and the output says it was skipped" $?
+
+# 5d. Anything but a regular file or a folder in the output stops the run.
+inject 'ODD="$(find' 'ln -s /etc/hosts "$OUT/evil"' >"$T/odd.sh"
+sh "$T/odd.sh" -o "$T/oddout" >"$T/odd.txt" 2>&1; [ $? -ne 0 ]; check "a link found in the output stops the run" $?
+[ -z "$(ls "$T/oddout"/*.tar.gz 2>/dev/null)" ]; check "and no archive is written" $?
+
+# 5e. A link in the archive is caught and the archive is deleted.
+inject 'ARCHIVE="$ROOT/$NAME.tar.gz"' 'ln -s /etc/hosts "$OUT/late-link"' >"$T/late.sh"
+sh "$T/late.sh" -o "$T/lateout" >"$T/late.txt" 2>&1; [ $? -ne 0 ]; check "a link that gets into the archive fails the run" $?
+[ -z "$(ls "$T/lateout"/*.tar.gz 2>/dev/null)" ]; check "and the archive is deleted" $?
+grep -q "output_check" "$T"/out/evidence-*/collection.txt; check "the manifest records that the output was checked" $?
 
 # 6. Bad arguments change nothing.
 sh "$SCRIPT" >/dev/null 2>&1; [ $? -ne 0 ]; check "no -o is refused" $?
