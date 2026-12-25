@@ -1,6 +1,6 @@
 # Build, test and package Inquest.
 #   make build     the three binaries, in bin/
-#   make test      vet and the short test suite
+#   make test      vet, the short test suite and the collection script's tests
 #   make dist      release tarballs and SHA256SUMS for linux and darwin, in dist/
 #   make docker    the image, as inquest:$(VERSION)
 
@@ -22,6 +22,7 @@ vet:
 
 test: vet
 	go test -short ./...
+	sh examples/test-collect.sh
 
 dist:
 	rm -rf dist && mkdir -p dist
