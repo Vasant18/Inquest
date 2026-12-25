@@ -140,12 +140,14 @@ func timedRule(t *testing.T, evs []event.Event, rule func(*run) []Finding) ([]Fi
 	return fs, time.Since(start)
 }
 
-// budget widens a time limit when the race detector is on.
+// budget widens a time limit: four times for a machine that is busy, twelve when
+// the race detector is on. The limits catch a rule that takes minutes where it
+// should take a fraction of a second, not a slow afternoon.
 func budget(d time.Duration) time.Duration {
 	if raceOn {
 		return 12 * d
 	}
-	return d
+	return 4 * d
 }
 
 func scale(full, short int) int {
