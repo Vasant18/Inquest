@@ -4,3 +4,4 @@
 __pycache__/
 go.work
 go.work.sum
+!examples/sample/*.log

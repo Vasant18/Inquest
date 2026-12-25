@@ -1,0 +1,58 @@
+2026-03-01T00:51:00.000000Z web1 CRON[2011]: (root) CMD (cd / && run-parts --report /etc/cron.hourly)
+2026-03-01T01:36:00.000000Z web1 CRON[2017]: (root) CMD (cd / && run-parts --report /etc/cron.hourly)
+2026-03-01T02:08:00.000000Z web1 CRON[2019]: (root) CMD (cd / && run-parts --report /etc/cron.hourly)
+2026-03-01T02:46:00.000000Z web1 sshd[2157]: Failed password for invalid user admin from 198.51.100.200 port 35993 ssh2
+2026-03-01T02:46:17.000000Z web1 sshd[2164]: Failed password for invalid user test from 198.51.100.200 port 43788 ssh2
+2026-03-01T02:46:45.000000Z web1 sshd[2168]: Failed password for invalid user test from 198.51.100.200 port 59610 ssh2
+2026-03-01T02:47:03.000000Z web1 sshd[2175]: Failed password for invalid user test from 198.51.100.200 port 36474 ssh2
+2026-03-01T02:47:16.000000Z web1 sshd[2176]: Failed password for invalid user oracle from 198.51.100.200 port 31441 ssh2
+2026-03-01T02:47:39.000000Z web1 sshd[2177]: Failed password for invalid user admin from 198.51.100.200 port 50290 ssh2
+2026-03-01T02:48:05.000000Z web1 sshd[2183]: Failed password for invalid user oracle from 198.51.100.200 port 42422 ssh2
+2026-03-01T02:48:28.000000Z web1 sshd[2185]: Failed password for invalid user ubuntu from 198.51.100.200 port 43285 ssh2
+2026-03-01T02:48:38.000000Z web1 sshd[2192]: Failed password for invalid user ubuntu from 198.51.100.200 port 50617 ssh2
+2026-03-01T02:48:59.000000Z web1 sshd[2193]: Failed password for invalid user test from 198.51.100.200 port 44070 ssh2
+2026-03-01T02:49:19.000000Z web1 sshd[2200]: Failed password for invalid user test from 198.51.100.200 port 52473 ssh2
+2026-03-01T02:49:44.000000Z web1 sshd[2205]: Failed password for invalid user ubuntu from 198.51.100.200 port 30965 ssh2
+2026-03-01T02:49:53.000000Z web1 sshd[2209]: Failed password for invalid user test from 198.51.100.200 port 55808 ssh2
+2026-03-01T02:50:05.000000Z web1 sshd[2211]: Failed password for invalid user admin from 198.51.100.200 port 40092 ssh2
+2026-03-01T03:14:00.000000Z web1 CRON[2025]: (root) CMD (cd / && run-parts --report /etc/cron.hourly)
+2026-03-01T04:43:00.000000Z web1 CRON[2030]: (root) CMD (cd / && run-parts --report /etc/cron.hourly)
+2026-03-01T05:06:00.000000Z web1 CRON[2035]: (root) CMD (cd / && run-parts --report /etc/cron.hourly)
+2026-03-01T05:07:00.000000Z web1 CRON[2112]: pam_unix(cron:session): session opened for user www-data(uid=33) by (uid=0)
+2026-03-01T06:25:00.000000Z web1 CRON[2042]: (root) CMD (cd / && run-parts --report /etc/cron.hourly)
+2026-03-01T07:06:00.000000Z web1 CRON[2046]: (root) CMD (cd / && run-parts --report /etc/cron.hourly)
+2026-03-01T08:08:42.000000Z web1 sshd[2142]: Accepted password for carol from 192.0.2.4 port 31433 ssh2
+2026-03-01T08:08:42.020000Z web1 sshd[2142]: pam_unix(sshd:session): session opened for user carol(uid=1003) by (uid=0)
+2026-03-01T08:14:42.000000Z web1 sshd[2142]: pam_unix(sshd:session): session closed for user carol(uid=1003)
+2026-03-01T08:55:00.000000Z web1 CRON[2053]: (root) CMD (cd / && run-parts --report /etc/cron.hourly)
+2026-03-01T09:17:06.000000Z web1 sshd[2113]: Accepted password for alice from 192.0.2.1 port 34803 ssh2
+2026-03-01T09:17:06.020000Z web1 sshd[2113]: pam_unix(sshd:session): session opened for user alice(uid=1000) by (uid=0)
+2026-03-01T09:18:06.000000Z web1 sudo: alice : TTY=pts/0 ; PWD=/home/alice ; USER=root ; COMMAND=/usr/bin/apt update
+2026-03-01T09:42:06.000000Z web1 sshd[2113]: pam_unix(sshd:session): session closed for user alice(uid=1000)
+2026-03-01T09:53:00.000000Z web1 CRON[2060]: (root) CMD (cd / && run-parts --report /etc/cron.hourly)
+2026-03-01T10:13:00.000000Z web1 sshd[2214]: Failed password for invalid user oracle from 198.51.100.200 port 39812 ssh2
+2026-03-01T10:13:23.000000Z web1 sshd[2220]: Failed password for invalid user ubuntu from 198.51.100.200 port 52682 ssh2
+2026-03-01T10:13:36.000000Z web1 sshd[2226]: Failed password for invalid user test from 198.51.100.200 port 54127 ssh2
+2026-03-01T10:13:54.000000Z web1 sshd[2231]: Failed password for invalid user oracle from 198.51.100.200 port 38359 ssh2
+2026-03-01T10:14:15.000000Z web1 sshd[2238]: Failed password for invalid user ubuntu from 198.51.100.200 port 54587 ssh2
+2026-03-01T10:14:20.000000Z web1 sshd[2242]: Failed password for invalid user oracle from 198.51.100.200 port 58904 ssh2
+2026-03-01T10:14:40.000000Z web1 sshd[2244]: Failed password for invalid user test from 198.51.100.200 port 42033 ssh2
+2026-03-01T10:14:55.000000Z web1 sshd[2249]: Failed password for invalid user admin from 198.51.100.200 port 45469 ssh2
+2026-03-02T06:02:00.000000Z web1 sshd[3005]: Failed password for root from 198.51.100.7 port 42632 ssh2
+2026-03-02T06:02:07.380000Z web1 sshd[3006]: Failed password for admin from 198.51.100.7 port 30244 ssh2
+2026-03-02T06:02:16.740000Z web1 sshd[3013]: Failed password for deploy from 198.51.100.7 port 34470 ssh2
+2026-03-02T06:02:27.540000Z web1 sshd[3019]: Failed password for invalid user test from 198.51.100.7 port 49504 ssh2
+2026-03-02T06:02:34.470000Z web1 sshd[3025]: Failed password for invalid user oracle from 198.51.100.7 port 40280 ssh2
+2026-03-02T06:02:43.470000Z web1 sshd[3028]: Failed password for root from 198.51.100.7 port 45808 ssh2
+2026-03-02T06:02:53.010000Z web1 sshd[3035]: Failed password for admin from 198.51.100.7 port 30693 ssh2
+2026-03-02T06:03:01.920000Z web1 sshd[3039]: Failed password for deploy from 198.51.100.7 port 50242 ssh2
+2026-03-02T06:03:09.300000Z web1 sshd[3040]: Failed password for invalid user test from 198.51.100.7 port 42349 ssh2
+2026-03-02T06:03:18.750000Z web1 sshd[3047]: Failed password for invalid user oracle from 198.51.100.7 port 43846 ssh2
+2026-03-02T06:03:28.200000Z web1 sshd[3053]: Failed password for root from 198.51.100.7 port 37470 ssh2
+2026-03-02T06:03:35.220000Z web1 sshd[3055]: Failed password for admin from 198.51.100.7 port 43867 ssh2
+2026-03-02T06:03:44.940000Z web1 sshd[3057]: Failed password for deploy from 198.51.100.7 port 43691 ssh2
+2026-03-02T06:03:56.190000Z web1 sshd[3058]: Failed password for invalid user test from 198.51.100.7 port 58445 ssh2
+2026-03-02T06:04:46.990000Z web1 sshd[3060]: Accepted password for deploy from 198.51.100.7 port 54045 ssh2
+2026-03-02T06:04:47.010000Z web1 sshd[3060]: pam_unix(sshd:session): session opened for user deploy(uid=1001) by (uid=0)
+2026-03-02T06:10:00.000000Z web1 CRON[2359]: (root) CMD (cd / && run-parts --report /etc/cron.hourly)
+2026-03-02T06:19:46.990000Z web1 sudo: deploy : TTY=pts/0 ; PWD=/home/deploy ; USER=root ; COMMAND=/bin/bash

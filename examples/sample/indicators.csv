@@ -1,0 +1,4 @@
+type,value,label
+ip,203.0.113.200,scanner farm
+domain,bad.example.net,phishing kit
+ip,203.0.113.9,miner pool

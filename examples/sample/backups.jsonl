@@ -1,0 +1,12 @@
+{"asset":"/srv","host":"web1","id":"web1-000","notes":"scan found nothing","time":"2026-03-01T00:40:00Z","verdict":"clean"}
+{"asset":"/srv","host":"web1","id":"web1-006","notes":"scan found nothing","time":"2026-03-01T06:40:00Z","verdict":"clean"}
+{"asset":"/srv","host":"web1","id":"web1-012","notes":"scan found nothing","time":"2026-03-01T12:40:00Z","verdict":"clean"}
+{"asset":"/srv","host":"web1","id":"web1-018","notes":"scan found nothing","time":"2026-03-01T18:40:00Z","verdict":"clean"}
+{"asset":"/srv","host":"web1","id":"web1-024","notes":"scan found nothing","time":"2026-03-02T00:40:00Z","verdict":"clean"}
+{"asset":"/srv","host":"web1","id":"web1-030","notes":"scan found nothing","time":"2026-03-02T06:40:00Z","verdict":"clean"}
+{"asset":"/srv","host":"web1","id":"web1-036","notes":"files changed since the last snapshot","time":"2026-03-02T12:40:00Z","verdict":"suspect"}
+{"asset":"/srv","host":"web1","id":"web1-042","notes":"files changed since the last snapshot","time":"2026-03-02T18:40:00Z","verdict":"suspect"}
+{"asset":"/srv","host":"web1","id":"web1-048","notes":"files changed since the last snapshot","time":"2026-03-03T00:40:00Z","verdict":"suspect"}
+{"asset":"/srv","host":"web1","id":"web1-054","notes":"files changed since the last snapshot","time":"2026-03-03T06:40:00Z","verdict":"suspect"}
+{"asset":"/srv","host":"web1","id":"web1-060","notes":"files changed since the last snapshot","time":"2026-03-03T12:40:00Z","verdict":"suspect"}
+{"asset":"/srv","host":"web1","id":"web1-066","notes":"files changed since the last snapshot","time":"2026-03-03T18:40:00Z","verdict":"suspect"}
