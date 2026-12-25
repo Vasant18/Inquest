@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1592" height="841" viewBox="4 20 1592 841" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+<rect x="4" y="20" width="1592" height="841" fill="#1e1e1e"/>
+<rect x="40" y="70" width="1190" height="205" rx="2" fill="#2b2620" stroke="#e8761a" stroke-width="1.6"/>
+<rect x="40" y="56" width="60.14453125" height="28" fill="#ff8a1f"/>
+<text x="51" y="75" font-size="14" font-weight="600" fill="#1e1e1e">Parse</text>
+<rect x="40" y="345" width="1190" height="205" rx="2" fill="#1f262e" stroke="#3d8bd6" stroke-width="1.6"/>
+<rect x="40" y="331" width="51.54296875" height="28" fill="#4da3f0"/>
+<text x="51" y="350" font-size="14" font-weight="600" fill="#10202e">Find</text>
+<rect x="40" y="620" width="1190" height="205" rx="2" fill="#1f2b24" stroke="#35b25c" stroke-width="1.6"/>
+<rect x="40" y="606" width="85.7734375" height="28" fill="#3fbf66"/>
+<text x="51" y="625" font-size="14" font-weight="600" fill="#102016">Conclude</text>
+<text x="1294" y="108" font-size="14" fill="#a3a3aa">Rules for every case</text>
+<rect x="1290" y="120" width="270" height="160" fill="#181818" stroke="#4a4a4e" stroke-width="1.2"/>
+<rect x="1300" y="132" width="250" height="31" rx="5" fill="#1f1f20" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1312" y="152" font-size="13" fill="#ececec">sorted by time, then ID</text>
+<rect x="1300" y="169" width="250" height="31" rx="5" fill="#1f1f20" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1312" y="189" font-size="13" fill="#ececec">a cap reports itself</text>
+<rect x="1300" y="206" width="250" height="31" rx="5" fill="#1f1f20" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1312" y="226" font-size="13" fill="#ececec">nothing is run or opened</text>
+<rect x="1300" y="243" width="250" height="31" rx="5" fill="#1f1f20" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1312" y="263" font-size="13" fill="#ececec">same logs, same answer</text>
+<rect x="70" y="115" width="190" height="124" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="84" y="143.0" font-size="15" font-weight="600" fill="#ececec">Audit log</text>
+<text x="84" y="167.0" font-size="12" fill="#a3a3aa">Records joined by their serial;</text>
+<text x="84" y="183.0" font-size="12" fill="#a3a3aa">hex-encoded arguments</text>
+<text x="84" y="199.0" font-size="12" fill="#a3a3aa">decoded.</text>
+<rect x="296" y="115" width="190" height="124" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="310" y="143.0" font-size="15" font-weight="600" fill="#ececec">Auth log</text>
+<text x="310" y="167.0" font-size="12" fill="#a3a3aa">sshd, sudo, PAM and account</text>
+<text x="310" y="183.0" font-size="12" fill="#a3a3aa">lines; free text cannot forge a</text>
+<text x="310" y="199.0" font-size="12" fill="#a3a3aa">field.</text>
+<rect x="522" y="115" width="190" height="124" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="536" y="143.0" font-size="15" font-weight="600" fill="#ececec">Journal, Zeek, files</text>
+<text x="536" y="167.0" font-size="12" fill="#a3a3aa">JSON lines and TSV; a file</text>
+<text x="536" y="183.0" font-size="12" fill="#a3a3aa">monitor&#x27;s events.</text>
+<rect x="748" y="115" width="190" height="124" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="762" y="143.0" font-size="15" font-weight="600" fill="#ececec">Backups, indicators</text>
+<text x="762" y="167.0" font-size="12" fill="#a3a3aa">Snapshot verdicts; STIX or</text>
+<text x="762" y="183.0" font-size="12" fill="#a3a3aa">CSV lists.</text>
+<rect x="974" y="115" width="190" height="124" rx="7" fill="#2d2418" stroke="#e8761a" stroke-width="2"/>
+<text x="988" y="143.0" font-size="15" font-weight="600" fill="#ececec">Events</text>
+<text x="988" y="167.0" font-size="12" fill="#a3a3aa">Stable ID, UTC time, host,</text>
+<text x="988" y="183.0" font-size="12" fill="#a3a3aa">user, process, path, address</text>
+<text x="988" y="199.0" font-size="12" fill="#a3a3aa">and the raw line.</text>
+<rect x="974" y="390" width="190" height="124" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="988" y="418.0" font-size="15" font-weight="600" fill="#ececec">Entity graph</text>
+<text x="988" y="442.0" font-size="12" fill="#a3a3aa">Users, sessions, processes,</text>
+<text x="988" y="458.0" font-size="12" fill="#a3a3aa">files, addresses and hosts,</text>
+<text x="988" y="474.0" font-size="12" fill="#a3a3aa">linked by events.</text>
+<rect x="748" y="390" width="190" height="124" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="762" y="418.0" font-size="15" font-weight="600" fill="#ececec">Baseline</text>
+<text x="762" y="442.0" font-size="12" fill="#a3a3aa">What was normal: the first</text>
+<text x="762" y="458.0" font-size="12" fill="#a3a3aa">day, or a third of a short case.</text>
+<rect x="522" y="390" width="190" height="124" rx="7" fill="#2d2418" stroke="#e8761a" stroke-width="2"/>
+<text x="536" y="418.0" font-size="15" font-weight="600" fill="#ececec">Rules</text>
+<text x="536" y="442.0" font-size="12" fill="#a3a3aa">18 fixed rules: logins,</text>
+<text x="536" y="458.0" font-size="12" fill="#a3a3aa">execution, persistence, theft,</text>
+<text x="536" y="474.0" font-size="12" fill="#a3a3aa">ransomware.</text>
+<rect x="296" y="390" width="190" height="124" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="310" y="418.0" font-size="15" font-weight="600" fill="#ececec">Findings</text>
+<text x="310" y="442.0" font-size="12" fill="#a3a3aa">What was seen, the events,</text>
+<text x="310" y="458.0" font-size="12" fill="#a3a3aa">the ATT&amp;CK technique,</text>
+<text x="310" y="474.0" font-size="12" fill="#a3a3aa">severity, confidence.</text>
+<rect x="70" y="390" width="190" height="124" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="84" y="418.0" font-size="15" font-weight="600" fill="#ececec">Report cap</text>
+<text x="84" y="442.0" font-size="12" fill="#a3a3aa">A flood of cheap findings is</text>
+<text x="84" y="458.0" font-size="12" fill="#a3a3aa">cut in the report; incidents</text>
+<text x="84" y="474.0" font-size="12" fill="#a3a3aa">read them all.</text>
+<rect x="70" y="665" width="190" height="124" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="84" y="693.0" font-size="15" font-weight="600" fill="#ececec">Cluster</text>
+<text x="84" y="717.0" font-size="12" fill="#a3a3aa">Findings joined by shared</text>
+<text x="84" y="733.0" font-size="12" fill="#a3a3aa">users, addresses and hosts,</text>
+<text x="84" y="749.0" font-size="12" fill="#a3a3aa">close in time.</text>
+<rect x="296" y="665" width="190" height="124" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="310" y="693.0" font-size="15" font-weight="600" fill="#ececec">Way in and onset</text>
+<text x="310" y="717.0" font-size="12" fill="#a3a3aa">The login that worked after</text>
+<text x="310" y="733.0" font-size="12" fill="#a3a3aa">the guessing, or the earliest</text>
+<text x="310" y="749.0" font-size="12" fill="#a3a3aa">finding.</text>
+<rect x="522" y="665" width="190" height="124" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="536" y="693.0" font-size="15" font-weight="600" fill="#ececec">Attacker controls</text>
+<text x="536" y="717.0" font-size="12" fill="#a3a3aa">Sessions, processes and</text>
+<text x="536" y="733.0" font-size="12" fill="#a3a3aa">users reached from the way</text>
+<text x="536" y="749.0" font-size="12" fill="#a3a3aa">in.</text>
+<rect x="748" y="665" width="190" height="124" rx="7" fill="#2d2418" stroke="#e8761a" stroke-width="2"/>
+<text x="762" y="693.0" font-size="15" font-weight="600" fill="#ececec">Blast radius</text>
+<text x="762" y="717.0" font-size="12" fill="#a3a3aa">Direct: what it changed.</text>
+<text x="762" y="733.0" font-size="12" fill="#a3a3aa">Reached: hosts. Exposed:</text>
+<text x="762" y="749.0" font-size="12" fill="#a3a3aa">credentials it read.</text>
+<rect x="974" y="665" width="190" height="124" rx="7" fill="#1b2c21" stroke="#35b25c" stroke-width="2"/>
+<text x="988" y="693.0" font-size="15" font-weight="600" fill="#ececec">Recovery point</text>
+<text x="988" y="717.0" font-size="12" fill="#a3a3aa">Newest clean snapshot before</text>
+<text x="988" y="733.0" font-size="12" fill="#a3a3aa">onset, an hour of margin; later</text>
+<text x="988" y="749.0" font-size="12" fill="#a3a3aa">ones not trusted.</text>
+<rect x="1290" y="390" width="270" height="99" rx="7" fill="#1b2c21" stroke="#35b25c" stroke-width="2"/>
+<text x="1304" y="418.0" font-size="15" font-weight="600" fill="#ececec">No model in this path</text>
+<text x="1304" y="442.0" font-size="12" fill="#a3a3aa">Everything on this page is fixed rules. The</text>
+<text x="1304" y="458.0" font-size="12" fill="#a3a3aa">model can propose; it cannot change an</text>
+<text x="1304" y="474.0" font-size="12" fill="#a3a3aa">incident.</text>
+<rect x="1290" y="560" width="270" height="83" rx="7" fill="#331f21" stroke="#e5484d" stroke-width="2"/>
+<text x="1304" y="588.0" font-size="15" font-weight="600" fill="#ececec">Ambiguous lines are marked</text>
+<text x="1304" y="612.0" font-size="12" fill="#a3a3aa">A log line shaped to fool a parser is flagged,</text>
+<text x="1304" y="628.0" font-size="12" fill="#a3a3aa">not guessed, and reported.</text>
+<path d="M260,177.0 L296,177.0" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M296.0,177.0 L287.0,181.1 L287.0,172.9 Z" fill="#9a9aa0"/>
+<path d="M486,177.0 L522,177.0" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M522.0,177.0 L513.0,181.1 L513.0,172.9 Z" fill="#9a9aa0"/>
+<path d="M712,177.0 L748,177.0" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M748.0,177.0 L739.0,181.1 L739.0,172.9 Z" fill="#9a9aa0"/>
+<path d="M938,177.0 L974,177.0" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M974.0,177.0 L965.0,181.1 L965.0,172.9 Z" fill="#9a9aa0"/>
+<path d="M974,452.0 L938,452.0" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M938.0,452.0 L947.0,447.9 L947.0,456.1 Z" fill="#9a9aa0"/>
+<path d="M748,452.0 L712,452.0" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M712.0,452.0 L721.0,447.9 L721.0,456.1 Z" fill="#9a9aa0"/>
+<path d="M522,452.0 L486,452.0" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M486.0,452.0 L495.0,447.9 L495.0,456.1 Z" fill="#9a9aa0"/>
+<path d="M296,452.0 L260,452.0" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M260.0,452.0 L269.0,447.9 L269.0,456.1 Z" fill="#9a9aa0"/>
+<path d="M1069.0,239 L1069.0,390" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M1069.0,390.0 L1065.0,381.0 L1073.0,381.0 Z" fill="#9a9aa0"/>
+<path d="M260,727.0 L296,727.0" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M296.0,727.0 L287.0,731.0 L287.0,723.0 Z" fill="#9a9aa0"/>
+<path d="M486,727.0 L522,727.0" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M522.0,727.0 L513.0,731.0 L513.0,723.0 Z" fill="#9a9aa0"/>
+<path d="M712,727.0 L748,727.0" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M748.0,727.0 L739.0,731.0 L739.0,723.0 Z" fill="#9a9aa0"/>
+<path d="M938,727.0 L974,727.0" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M974.0,727.0 L965.0,731.0 L965.0,723.0 Z" fill="#9a9aa0"/>
+<path d="M165.0,514 L165.0,665" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M165.0,665.0 L160.9,656.0 L169.1,656.0 Z" fill="#9a9aa0"/>
+<rect x="1010.294921875" y="304.5" width="117.41015625" height="20" fill="#1e1e1e"/>
+<text x="1069.0" y="319.0" font-size="12" text-anchor="middle" fill="#dcdcdf">events in time order</text>
+<rect x="138.314453125" y="579.5" width="53.37109375" height="20" fill="#1e1e1e"/>
+<text x="165.0" y="594.0" font-size="12" text-anchor="middle" fill="#dcdcdf">findings</text>
+</svg>

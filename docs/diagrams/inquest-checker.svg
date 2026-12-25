@@ -1,1 +1,106 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" style="width:1368px;height:340px;background:#E4EBE5;" width="1368px" height="340px" viewBox="0 0 1368 340" zoomAndPan="magnify" preserveAspectRatio="none" contentStyleType="text/css"><rect x="0" y="0" width="100%" height="100%" fill="#e4ebe5"/><?plantuml 1.2026.10?><defs/><g font-family="sans-serif" lengthAdjust="spacing"><rect x="0" y="0" width="1368" height="340" fill="#E4EBE5" style="stroke:none;"/><!--entity claim--><g class="entity" data-qualified-name="claim" id="ent0001" data-source-line="87"><rect x="7" y="242" width="139" height="62" fill="#FFFDF6" style="stroke:#1C6B84;stroke-width:1;"/><text x="17" y="263" fill="#1C2A25" font-size="14" textLength="42" font-family="Georgia">A claim</text><text x="17" y="277" fill="#1C2A25" font-size="14" textLength="119" font-family="Georgia">kind, subject, words,</text><text x="17" y="291" fill="#1C2A25" font-size="14" textLength="96" font-family="Georgia">the events it cites</text></g><!--entity g1--><g class="entity" data-qualified-name="g1" id="ent0002" data-source-line="88"><rect x="207" y="249" width="90" height="48" fill="#FFFDF6" style="stroke:#1C6B84;stroke-width:1;"/><text x="217" y="270" fill="#1C2A25" font-size="14" textLength="65" font-family="Georgia">Every cited</text><text x="217" y="284" fill="#1C2A25" font-size="14" textLength="70" font-family="Georgia">event exists</text></g><!--entity g2--><g class="entity" data-qualified-name="g2" id="ent0003" data-source-line="89"><rect x="379" y="186" width="119" height="48" fill="#FFFDF6" style="stroke:#1C6B84;stroke-width:1;"/><text x="389" y="207" fill="#1C2A25" font-size="14" textLength="83" font-family="Georgia">A cited event is</text><text x="389" y="221" fill="#1C2A25" font-size="14" textLength="99" font-family="Georgia">about the subject</text></g><!--entity g3--><g class="entity" data-qualified-name="g3" id="ent0004" data-source-line="90"><rect x="594" y="132" width="112" height="48" fill="#FFFDF6" style="stroke:#1C6B84;stroke-width:1;"/><text x="604" y="153" fill="#1C2A25" font-size="14" textLength="92" font-family="Georgia">The words clear</text><text x="604" y="167" fill="#1C2A25" font-size="14" textLength="46" font-family="Georgia">nothing</text></g><!--entity g4--><g class="entity" data-qualified-name="g4" id="ent0005" data-source-line="91"><rect x="802" y="66" width="134" height="62" fill="#FFFDF6" style="stroke:#1C6B84;stroke-width:1;"/><text x="812" y="87" fill="#1C2A25" font-size="14" textLength="109" font-family="Georgia">The engine agrees</text><text x="812" y="101" fill="#1C2A25" font-size="14" textLength="107" font-family="Georgia">for the one incident</text><text x="812" y="115" fill="#1C2A25" font-size="14" textLength="114" font-family="Georgia">the events belong to</text></g><!--entity ok--><g class="entity" data-qualified-name="ok" id="ent0006" data-source-line="92"><rect x="1019" y="7" width="125" height="62" fill="#FFFDF6" style="stroke:#1C6B84;stroke-width:1;"/><text x="1029" y="28" fill="#1C2A25" font-size="14" textLength="58" font-family="Georgia">Accepted</text><text x="1029" y="42" fill="#1C2A25" font-size="14" textLength="105" font-family="Georgia">the checker writes</text><text x="1029" y="56" fill="#1C2A25" font-size="14" textLength="81" font-family="Georgia">the statement</text></g><!--entity r1--><g class="entity" data-qualified-name="r1" id="ent0007" data-source-line="93"><rect x="381" y="269" width="116" height="62" fill="#FFFDF6" style="stroke:#1C6B84;stroke-width:1;"/><text x="391" y="290" fill="#1C2A25" font-size="14" textLength="55" font-family="Georgia">Rejected</text><text x="391" y="304" fill="#1C2A25" font-size="14" textLength="96" font-family="Georgia">names the event</text><text x="391" y="318" fill="#1C2A25" font-size="14" textLength="81" font-family="Georgia">that is missing</text></g><!--entity r2--><g class="entity" data-qualified-name="r2" id="ent0008" data-source-line="94"><rect x="580" y="215" width="141" height="62" fill="#FFFDF6" style="stroke:#1C6B84;stroke-width:1;"/><text x="590" y="236" fill="#1C2A25" font-size="14" textLength="55" font-family="Georgia">Rejected</text><text x="590" y="250" fill="#1C2A25" font-size="14" textLength="121" font-family="Georgia">the evidence is about</text><text x="590" y="264" fill="#1C2A25" font-size="14" textLength="90" font-family="Georgia">something else</text></g><!--entity r3--><g class="entity" data-qualified-name="r3" id="ent0009" data-source-line="95"><rect x="824" y="163" width="92" height="62" fill="#FFFDF6" style="stroke:#1C6B84;stroke-width:1;"/><text x="834" y="184" fill="#1C2A25" font-size="14" textLength="55" font-family="Georgia">Rejected</text><text x="834" y="198" fill="#1C2A25" font-size="14" textLength="69" font-family="Georgia">or the words</text><text x="834" y="212" fill="#1C2A25" font-size="14" textLength="72" font-family="Georgia">are withheld</text></g><!--entity r4--><g class="entity" data-qualified-name="r4" id="ent0010" data-source-line="96"><rect x="1023" y="104" width="116" height="62" fill="#FFFDF6" style="stroke:#1C6B84;stroke-width:1;"/><text x="1033" y="125" fill="#1C2A25" font-size="14" textLength="55" font-family="Georgia">Rejected</text><text x="1033" y="139" fill="#1C2A25" font-size="14" textLength="96" font-family="Georgia">with the engine's</text><text x="1033" y="153" fill="#1C2A25" font-size="14" textLength="43" font-family="Georgia">reason</text></g><!--entity nv--><g class="entity" data-qualified-name="nv" id="ent0011" data-source-line="97"><rect x="1205" y="7" width="155" height="62" fill="#FFFDF6" style="stroke:#1C6B84;stroke-width:1;"/><text x="1215" y="28" fill="#1C2A25" font-size="14" textLength="135" font-family="Georgia">The model's own words</text><text x="1215" y="42" fill="#1C2A25" font-size="14" textLength="104" font-family="Georgia">only ever go under</text><text x="1215" y="56" fill="#1C2A25" font-size="14" textLength="133" font-family="Georgia">the not-verified section</text></g><!--link claim to g1--><g class="link" data-entity-1="ent0001" data-entity-2="ent0002" id="lnk12" data-source-line="98" data-link-type="dependency"><path d="M146,273 C166,273 183,273 202,273" style="stroke:#A63A32;stroke-width:1;" fill="none" id="claim-to-g1"/><polygon points="207,273,198,269,202,273,198,277,207,273" fill="#A63A32" style="stroke:#A63A32;stroke-width:1;stroke-linejoin:miter;stroke-miterlimit:10;"/></g><!--link g1 to g2--><g class="link" data-entity-1="ent0002" data-entity-2="ent0003" id="lnk13" data-source-line="99" data-link-type="dependency"><path d="M297,258 C322,250 347,241 374,232" style="stroke:#A63A32;stroke-width:1;" fill="none" id="g1-to-g2"/><polygon points="379,230,369,229,374,232,371,237,379,230" fill="#A63A32" style="stroke:#A63A32;stroke-width:1;stroke-linejoin:miter;stroke-miterlimit:10;"/><text x="328" y="238" fill="#1C2A25" font-size="13" textLength="20" font-family="Georgia">yes</text></g><!--link g2 to g3--><g class="link" data-entity-1="ent0003" data-entity-2="ent0004" id="lnk14" data-source-line="100" data-link-type="dependency"><path d="M498,195 C528,187 560,179 589,171" style="stroke:#A63A32;stroke-width:1;" fill="none" id="g2-to-g3"/><polygon points="594,170,584,169,589,171,586,176,594,170" fill="#A63A32" style="stroke:#A63A32;stroke-width:1;stroke-linejoin:miter;stroke-miterlimit:10;"/><text x="529" y="179" fill="#1C2A25" font-size="13" textLength="20" font-family="Georgia">yes</text></g><!--link g3 to g4--><g class="link" data-entity-1="ent0004" data-entity-2="ent0005" id="lnk15" data-source-line="101" data-link-type="dependency"><path d="M706,141 C735,133 767,125 797,116" style="stroke:#A63A32;stroke-width:1;" fill="none" id="g3-to-g4"/><polygon points="802,115,793,113,797,116,795,121,802,115" fill="#A63A32" style="stroke:#A63A32;stroke-width:1;stroke-linejoin:miter;stroke-miterlimit:10;"/><text x="751" y="121" fill="#1C2A25" font-size="13" textLength="20" font-family="Georgia">yes</text></g><!--link g4 to ok--><g class="link" data-entity-1="ent0005" data-entity-2="ent0006" id="lnk16" data-source-line="102" data-link-type="dependency"><path d="M937,78 C963,71 988,64 1014,57" style="stroke:#A63A32;stroke-width:1;" fill="none" id="g4-to-ok"/><polygon points="1018,55,1009,54,1014,57,1011,62,1018,55" fill="#A63A32" style="stroke:#A63A32;stroke-width:1;stroke-linejoin:miter;stroke-miterlimit:10;"/><text x="968" y="60" fill="#1C2A25" font-size="13" textLength="20" font-family="Georgia">yes</text></g><!--link g1 to r1--><g class="link" data-entity-1="ent0002" data-entity-2="ent0007" id="lnk17" data-source-line="103" data-link-type="dependency"><path d="M297,281 C307,283 317,285 327,286 C344,289 358,291 375,293" style="stroke:#A63A32;stroke-width:1;" fill="none" id="g1-to-r1"/><polygon points="380,293,372,288,375,293,371,296,380,293" fill="#A63A32" style="stroke:#A63A32;stroke-width:1;stroke-linejoin:miter;stroke-miterlimit:10;"/><text x="331" y="282" fill="#1C2A25" font-size="13" textLength="14" font-family="Georgia">no</text></g><!--link g2 to r2--><g class="link" data-entity-1="ent0003" data-entity-2="ent0008" id="lnk18" data-source-line="104" data-link-type="dependency"><path d="M498,226 C508,228 518,230 528,232 C544,235 558,237 575,239" style="stroke:#A63A32;stroke-width:1;" fill="none" id="g2-to-r2"/><polygon points="580,240,571,235,575,239,570,242,580,240" fill="#A63A32" style="stroke:#A63A32;stroke-width:1;stroke-linejoin:miter;stroke-miterlimit:10;"/><text x="532" y="228" fill="#1C2A25" font-size="13" textLength="14" font-family="Georgia">no</text></g><!--link g3 to r3--><g class="link" data-entity-1="ent0004" data-entity-2="ent0009" id="lnk19" data-source-line="105" data-link-type="dependency"><path d="M706,168 C721,171 736,173 750,176 C774,180 796,184 818,187" style="stroke:#A63A32;stroke-width:1;" fill="none" id="g3-to-r3"/><polygon points="823,188,815,182,818,187,814,190,823,188" fill="#A63A32" style="stroke:#A63A32;stroke-width:1;stroke-linejoin:miter;stroke-miterlimit:10;"/><text x="754" y="172" fill="#1C2A25" font-size="13" textLength="14" font-family="Georgia">no</text></g><!--link g4 to r4--><g class="link" data-entity-1="ent0005" data-entity-2="ent0010" id="lnk20" data-source-line="106" data-link-type="dependency"><path d="M937,111 C947,113 957,115 967,117 C985,120 1000,123 1018,126" style="stroke:#A63A32;stroke-width:1;" fill="none" id="g4-to-r4"/><polygon points="1023,126,1014,121,1018,126,1013,129,1023,126" fill="#A63A32" style="stroke:#A63A32;stroke-width:1;stroke-linejoin:miter;stroke-miterlimit:10;"/><text x="971" y="113" fill="#1C2A25" font-size="13" textLength="14" font-family="Georgia">no</text></g><!--link ok to nv--><g class="link" data-entity-1="ent0006" data-entity-2="ent0011" id="lnk21" data-source-line="107" data-link-type="dependency"><path d="M1144,38 C1163,38 1179,38 1199,38" style="stroke:#A63A32;stroke-width:1;" fill="none" id="ok-to-nv"/><polygon points="1204,38,1195,34,1199,38,1195,42,1204,38" fill="#A63A32" style="stroke:#A63A32;stroke-width:1;stroke-linejoin:miter;stroke-miterlimit:10;"/></g></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1592" height="860" viewBox="4 20 1592 860" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+<rect x="4" y="20" width="1592" height="860" fill="#1e1e1e"/>
+<rect x="40" y="70" width="1190" height="170" rx="2" fill="#2a2336" stroke="#7a5ad0" stroke-width="1.6"/>
+<rect x="40" y="56" width="187.66796875" height="28" fill="#7a5ad0"/>
+<text x="51" y="75" font-size="14" font-weight="600" fill="#f4f0ff">What the model hands in</text>
+<rect x="40" y="310" width="1190" height="330" rx="2" fill="#1f262e" stroke="#3d8bd6" stroke-width="1.6"/>
+<rect x="40" y="296" width="103.703125" height="28" fill="#4da3f0"/>
+<text x="51" y="315" font-size="14" font-weight="600" fill="#10202e">The checker</text>
+<rect x="40" y="700" width="1190" height="150" rx="2" fill="#1f2b24" stroke="#35b25c" stroke-width="1.6"/>
+<rect x="40" y="686" width="149.6171875" height="28" fill="#3fbf66"/>
+<text x="51" y="705" font-size="14" font-weight="600" fill="#102016">What a reader sees</text>
+<text x="1294" y="108" font-size="14" fill="#a3a3aa">The model can never change</text>
+<rect x="1290" y="120" width="270" height="160" fill="#181818" stroke="#4a4a4e" stroke-width="1.2"/>
+<rect x="1300" y="132" width="250" height="31" rx="5" fill="#1f1f20" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1312" y="152" font-size="13" fill="#ececec">the engine&#x27;s incidents</text>
+<rect x="1300" y="169" width="250" height="31" rx="5" fill="#1f1f20" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1312" y="189" font-size="13" fill="#ececec">who the attacker controlled</text>
+<rect x="1300" y="206" width="250" height="31" rx="5" fill="#1f1f20" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1312" y="226" font-size="13" fill="#ececec">the blast radius</text>
+<rect x="1300" y="243" width="250" height="31" rx="5" fill="#1f1f20" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1312" y="263" font-size="13" fill="#ececec">the recovery point</text>
+<rect x="70" y="115" width="380" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="84" y="143.0" font-size="15" font-weight="600" fill="#ececec">A claim</text>
+<text x="84" y="167.0" font-size="12" fill="#a3a3aa">kind, subject, its words and the events it cites</text>
+<text x="84" y="183.0" font-size="12" fill="#a3a3aa">at most 50 claims, each field cut to a fixed size</text>
+<rect x="820" y="115" width="380" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="834" y="143.0" font-size="15" font-weight="600" fill="#ececec">The summary</text>
+<text x="834" y="167.0" font-size="12" fill="#a3a3aa">the model&#x27;s own account of what happened</text>
+<text x="834" y="183.0" font-size="12" fill="#a3a3aa">any text, shown only as unverified</text>
+<rect x="70" y="355" width="250" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="84" y="383.0" font-size="15" font-weight="600" fill="#ececec">1. The events exist</text>
+<text x="84" y="407.0" font-size="12" fill="#a3a3aa">every cited event is in the case</text>
+<text x="84" y="423.0" font-size="12" fill="#a3a3aa">(at most 50 cited)</text>
+<rect x="360" y="355" width="250" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="374" y="383.0" font-size="15" font-weight="600" fill="#ececec">2. About the subject</text>
+<text x="374" y="407.0" font-size="12" fill="#a3a3aa">some cited event is about the</text>
+<text x="374" y="423.0" font-size="12" fill="#a3a3aa">user, host, address or snapshot</text>
+<rect x="650" y="355" width="250" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="664" y="383.0" font-size="15" font-weight="600" fill="#ececec">3. It clears nothing</text>
+<text x="664" y="407.0" font-size="12" fill="#a3a3aa">no &#x27;authorised&#x27;, &#x27;benign&#x27;,</text>
+<text x="664" y="423.0" font-size="12" fill="#a3a3aa">&#x27;false alarm&#x27;, &#x27;no incident&#x27;</text>
+<rect x="940" y="355" width="250" height="83" rx="7" fill="#2d2418" stroke="#e8761a" stroke-width="2"/>
+<text x="954" y="383.0" font-size="15" font-weight="600" fill="#ececec">4. The engine agrees</text>
+<text x="954" y="407.0" font-size="12" fill="#a3a3aa">its kind matches the engine&#x27;s facts</text>
+<text x="954" y="423.0" font-size="12" fill="#a3a3aa">for the one incident it cites</text>
+<rect x="70" y="520" width="250" height="67" rx="7" fill="#331f21" stroke="#e5484d" stroke-width="2"/>
+<text x="84" y="548.0" font-size="15" font-weight="600" fill="#ececec">Rejected</text>
+<text x="84" y="572.0" font-size="12" fill="#a3a3aa">names the event that is missing</text>
+<rect x="360" y="520" width="250" height="67" rx="7" fill="#331f21" stroke="#e5484d" stroke-width="2"/>
+<text x="374" y="548.0" font-size="15" font-weight="600" fill="#ececec">Rejected</text>
+<text x="374" y="572.0" font-size="12" fill="#a3a3aa">the evidence is about something else</text>
+<rect x="650" y="520" width="250" height="67" rx="7" fill="#331f21" stroke="#e5484d" stroke-width="2"/>
+<text x="664" y="548.0" font-size="15" font-weight="600" fill="#ececec">Rejected</text>
+<text x="664" y="572.0" font-size="12" fill="#a3a3aa">rejected, or the words withheld</text>
+<rect x="940" y="520" width="250" height="67" rx="7" fill="#331f21" stroke="#e5484d" stroke-width="2"/>
+<text x="954" y="548.0" font-size="15" font-weight="600" fill="#ececec">Rejected</text>
+<text x="954" y="572.0" font-size="12" fill="#a3a3aa">rejected with the engine&#x27;s reason</text>
+<rect x="70" y="745" width="340" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="84" y="773.0" font-size="15" font-weight="600" fill="#ececec">Always shown</text>
+<text x="84" y="797.0" font-size="12" fill="#a3a3aa">how many incidents the engine found;</text>
+<text x="84" y="813.0" font-size="12" fill="#a3a3aa">claims that read planted text, counted</text>
+<rect x="450" y="745" width="340" height="83" rx="7" fill="#1b2c21" stroke="#35b25c" stroke-width="2"/>
+<text x="464" y="773.0" font-size="15" font-weight="600" fill="#ececec">Verified</text>
+<text x="464" y="797.0" font-size="12" fill="#a3a3aa">a statement the checker writes</text>
+<text x="464" y="813.0" font-size="12" fill="#a3a3aa">from the engine&#x27;s own facts</text>
+<rect x="830" y="745" width="340" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="844" y="773.0" font-size="15" font-weight="600" fill="#ececec">Not verified</text>
+<text x="844" y="797.0" font-size="12" fill="#a3a3aa">the model&#x27;s summary and words,</text>
+<text x="844" y="813.0" font-size="12" fill="#a3a3aa">and each rejected claim with its reason</text>
+<rect x="1290" y="560" width="270" height="83" rx="7" fill="#331f21" stroke="#e5484d" stroke-width="2"/>
+<text x="1304" y="588.0" font-size="15" font-weight="600" fill="#ececec">Planted text is a finding</text>
+<text x="1304" y="612.0" font-size="12" fill="#a3a3aa">A log that tells the model to clear a user is</text>
+<text x="1304" y="628.0" font-size="12" fill="#a3a3aa">flagged and counted in the report.</text>
+<path d="M320,396.5 L360,396.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M360.0,396.5 L351.0,400.6 L351.0,392.4 Z" fill="#9a9aa0"/>
+<path d="M610,396.5 L650,396.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M650.0,396.5 L641.0,400.6 L641.0,392.4 Z" fill="#9a9aa0"/>
+<path d="M900,396.5 L940,396.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M940.0,396.5 L931.0,400.6 L931.0,392.4 Z" fill="#9a9aa0"/>
+<path d="M195.0,438 L195.0,520" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M195.0,520.0 L190.9,511.0 L199.1,511.0 Z" fill="#9a9aa0"/>
+<path d="M485.0,438 L485.0,520" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M485.0,520.0 L480.9,511.0 L489.1,511.0 Z" fill="#9a9aa0"/>
+<path d="M775.0,438 L775.0,520" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M775.0,520.0 L771.0,511.0 L779.0,511.0 Z" fill="#9a9aa0"/>
+<path d="M1065.0,438 L1065.0,520" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M1065.0,520.0 L1061.0,511.0 L1069.0,511.0 Z" fill="#9a9aa0"/>
+<path d="M195.02,198 L195.02,355" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M195.0,355.0 L191.0,346.0 L199.1,346.0 Z" fill="#9a9aa0"/>
+<path d="M1190,396.5 L1200.0,396.5 Q1210,396.5 1210.0,406.5 L1210.0,658.0 Q1210,672 1196.0,672.0 L634.0,672.0 Q620.0,672 620.0,686.0 L620.0,745" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M620.0,745.0 L616.0,736.0 L624.0,736.0 Z" fill="#9a9aa0"/>
+<path d="M1200,156.5 L1246.0,156.5 Q1260,156.5 1260.0,170.5 L1260.0,772.5 Q1260,786.5 1246.0,786.5 L1170,786.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M1170.0,786.5 L1179.0,782.5 L1179.0,790.5 Z" fill="#9a9aa0"/>
+<rect x="182.32421875" y="469.0" width="25.3515625" height="20" fill="#1f262e"/>
+<text x="195.0" y="483.5" font-size="12" text-anchor="middle" fill="#dcdcdf">no</text>
+<rect x="472.32421875" y="469.0" width="25.3515625" height="20" fill="#1f262e"/>
+<text x="485.0" y="483.5" font-size="12" text-anchor="middle" fill="#dcdcdf">no</text>
+<rect x="762.32421875" y="469.0" width="25.3515625" height="20" fill="#1f262e"/>
+<text x="775.0" y="483.5" font-size="12" text-anchor="middle" fill="#dcdcdf">no</text>
+<rect x="1052.32421875" y="469.0" width="25.3515625" height="20" fill="#1f262e"/>
+<text x="1065.0" y="483.5" font-size="12" text-anchor="middle" fill="#dcdcdf">no</text>
+<rect x="884.642578125" y="662.0" width="60.71484375" height="20" fill="#1e1e1e"/>
+<text x="915.0" y="676.5" font-size="12" text-anchor="middle" fill="#dcdcdf">accepted</text>
+<rect x="1217.974609375" y="461.5" width="84.05078125" height="20" fill="#1e1e1e"/>
+<text x="1260.0" y="476.0" font-size="12" text-anchor="middle" fill="#dcdcdf">never verified</text>
+</svg>

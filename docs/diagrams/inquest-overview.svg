@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1592" height="696" viewBox="4 40 1592 696" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+<rect x="4" y="40" width="1592" height="696" fill="#1e1e1e"/>
+<rect x="40" y="90" width="380" height="610" rx="2" fill="#1f262e" stroke="#3d8bd6" stroke-width="1.6"/>
+<rect x="40" y="76" width="172.68359375" height="28" fill="#4da3f0"/>
+<text x="51" y="95" font-size="14" font-weight="600" fill="#10202e">Your servers and tools</text>
+<rect x="540" y="90" width="500" height="610" rx="2" fill="#2b2620" stroke="#e8761a" stroke-width="1.6"/>
+<rect x="540" y="76" width="317.07421875" height="28" fill="#ff8a1f"/>
+<text x="551" y="95" font-size="14" font-weight="600" fill="#1e1e1e">Inquest: an analyst&#x27;s machine or a container</text>
+<rect x="1160" y="90" width="400" height="300" rx="2" fill="#2a2336" stroke="#7a5ad0" stroke-width="1.6"/>
+<rect x="1160" y="76" width="154.9921875" height="28" fill="#7a5ad0"/>
+<text x="1171" y="95" font-size="14" font-weight="600" fill="#f4f0ff">The model: optional</text>
+<rect x="1160" y="440" width="400" height="260" rx="2" fill="#1f2b24" stroke="#35b25c" stroke-width="1.6"/>
+<rect x="1160" y="426" width="165.140625" height="28" fill="#3fbf66"/>
+<text x="1171" y="445" font-size="14" font-weight="600" fill="#102016">Who uses the answer</text>
+<rect x="70" y="140" width="320" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="84" y="168.0" font-size="15" font-weight="600" fill="#ececec">Linux hosts</text>
+<text x="84" y="192.0" font-size="12" fill="#a3a3aa">audit.log, auth.log or secure, journald</text>
+<text x="84" y="208.0" font-size="12" fill="#a3a3aa">copied by collect-evidence.sh</text>
+<rect x="70" y="285" width="320" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="84" y="313.0" font-size="15" font-weight="600" fill="#ececec">Network sensor</text>
+<text x="84" y="337.0" font-size="12" fill="#a3a3aa">Zeek conn.log and dns.log</text>
+<text x="84" y="353.0" font-size="12" fill="#a3a3aa">JSON or TSV</text>
+<rect x="70" y="430" width="320" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="84" y="458.0" font-size="15" font-weight="600" fill="#ececec">Backup system</text>
+<text x="84" y="482.0" font-size="12" fill="#a3a3aa">a catalog of snapshots</text>
+<text x="84" y="498.0" font-size="12" fill="#a3a3aa">with the backup system&#x27;s verdict</text>
+<rect x="70" y="575" width="320" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="84" y="603.0" font-size="15" font-weight="600" fill="#ececec">Threat list</text>
+<text x="84" y="627.0" font-size="12" fill="#a3a3aa">a STIX bundle or a CSV</text>
+<text x="84" y="643.0" font-size="12" fill="#a3a3aa">of bad addresses and names</text>
+<rect x="570" y="140" width="440" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="584" y="168.0" font-size="15" font-weight="600" fill="#ececec">Case</text>
+<text x="584" y="192.0" font-size="12" fill="#a3a3aa">every event, with a stable ID and its raw line</text>
+<text x="584" y="208.0" font-size="12" fill="#a3a3aa">inquest verify re-reads the evidence: unchanged?</text>
+<rect x="570" y="320" width="440" height="83" rx="7" fill="#2d2418" stroke="#e8761a" stroke-width="2"/>
+<text x="584" y="348.0" font-size="15" font-weight="600" fill="#ececec">Engine: fixed rules, no model</text>
+<text x="584" y="372.0" font-size="12" fill="#a3a3aa">parse, link users, files and addresses, find the intrusion</text>
+<text x="584" y="388.0" font-size="12" fill="#a3a3aa">incident: onset, way in, blast radius, recovery point</text>
+<rect x="570" y="500" width="440" height="83" rx="7" fill="#1b2c21" stroke="#35b25c" stroke-width="2"/>
+<text x="584" y="528.0" font-size="15" font-weight="600" fill="#ececec">Report</text>
+<text x="584" y="552.0" font-size="12" fill="#a3a3aa">incidents and the playbook, with the findings behind them</text>
+<text x="584" y="568.0" font-size="12" fill="#a3a3aa">what the checker verified, then the model&#x27;s account marked not verified</text>
+<rect x="1190" y="140" width="340" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1204" y="168.0" font-size="15" font-weight="600" fill="#ececec">Investigator</text>
+<text x="1204" y="192.0" font-size="12" fill="#a3a3aa">a WAYNE agent with read-only tools</text>
+<text x="1204" y="208.0" font-size="12" fill="#a3a3aa">evidence reaches it as marked data</text>
+<rect x="1190" y="270" width="340" height="83" rx="7" fill="#1b2c21" stroke="#35b25c" stroke-width="2"/>
+<text x="1204" y="298.0" font-size="15" font-weight="600" fill="#ececec">Checker</text>
+<text x="1204" y="322.0" font-size="12" fill="#a3a3aa">each claim: cited events exist, are about</text>
+<text x="1204" y="338.0" font-size="12" fill="#a3a3aa">the subject, agree with the engine</text>
+<rect x="1190" y="510" width="340" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1204" y="538.0" font-size="15" font-weight="600" fill="#ececec">IT admin or MSP</text>
+<text x="1204" y="562.0" font-size="12" fill="#a3a3aa">reads the report, follows the playbook,</text>
+<text x="1204" y="578.0" font-size="12" fill="#a3a3aa">restores from the snapshot it names</text>
+<rect x="1190" y="610" width="340" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1204" y="638.0" font-size="15" font-weight="600" fill="#ececec">An AI assistant</text>
+<text x="1204" y="662.0" font-size="12" fill="#a3a3aa">asks the case questions through</text>
+<text x="1204" y="678.0" font-size="12" fill="#a3a3aa">inquest mcp, read-only, over stdio</text>
+<path d="M420,181.5 L570,181.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M570.0,181.5 L561.0,185.6 L561.0,177.4 Z" fill="#9a9aa0"/>
+<path d="M790.0,223 L790.0,320" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M790.0,320.0 L786.0,311.0 L794.0,311.0 Z" fill="#9a9aa0"/>
+<path d="M790.0,403 L790.0,500" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M790.0,500.0 L786.0,491.0 L794.0,491.0 Z" fill="#9a9aa0"/>
+<path d="M1010,390.55 L1086.0,390.6 Q1100,390.55 1100.0,376.6 L1100.0,195.5 Q1100,181.5 1114.0,181.5 L1190,181.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M1190.0,181.5 L1181.0,185.6 L1181.0,177.4 Z" fill="#9a9aa0"/>
+<path d="M1360.0,223 L1360.0,270" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M1360.0,270.0 L1356.0,261.0 L1364.0,261.0 Z" fill="#9a9aa0"/>
+<path d="M1190,294.9 L1164.0,294.9 Q1150,294.9 1150.0,308.9 L1150.0,510.9 Q1150,524.9 1136.0,524.9 L1010,524.9" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M1010.0,524.9 L1019.0,520.9 L1019.0,528.9 Z" fill="#9a9aa0"/>
+<path d="M1010,562.25 L1114.6,562.2 Q1120,562.25 1120.0,556.9 L1120.0,556.9 Q1120,551.5 1125.4,551.5 L1190,551.5" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M1190.0,551.5 L1181.0,555.5 L1181.0,547.5 Z" fill="#9a9aa0"/>
+<rect x="439.287109375" y="171.5" width="111.42578125" height="20" fill="#1e1e1e"/>
+<text x="495.0" y="186.0" font-size="12" text-anchor="middle" fill="#dcdcdf">collect, then ingest</text>
+<rect x="766.318359375" y="261.5" width="47.36328125" height="20" fill="#2b2620"/>
+<text x="790.0" y="276.0" font-size="12" text-anchor="middle" fill="#dcdcdf">events</text>
+<rect x="760.3125" y="441.5" width="59.375" height="20" fill="#2b2620"/>
+<text x="790.0" y="456.0" font-size="12" text-anchor="middle" fill="#dcdcdf">incidents</text>
+<rect x="1054.634765625" y="276.025" width="90.73046875" height="20" fill="#1e1e1e"/>
+<text x="1100.0" y="290.525" font-size="12" text-anchor="middle" fill="#dcdcdf">read-only tools</text>
+<rect x="1291.619140625" y="236.5" width="136.76171875" height="20" fill="#2a2336"/>
+<text x="1360.0" y="251.0" font-size="12" text-anchor="middle" fill="#dcdcdf">claims and cited events</text>
+<rect x="1093.6328125" y="399.9" width="112.734375" height="20" fill="#1e1e1e"/>
+<text x="1150.0" y="414.4" font-size="12" text-anchor="middle" fill="#dcdcdf">verified statements</text>
+<rect x="1043.322265625" y="552.25" width="43.35546875" height="20" fill="#1e1e1e"/>
+<text x="1065.0" y="566.75" font-size="12" text-anchor="middle" fill="#dcdcdf">report</text>
+</svg>

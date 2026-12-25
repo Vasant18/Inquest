@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1592" height="606" viewBox="4 40 1592 606" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+<rect x="4" y="40" width="1592" height="606" fill="#1e1e1e"/>
+<rect x="40" y="90" width="400" height="520" rx="2" fill="#2f2224" stroke="#e5484d" stroke-width="1.6"/>
+<rect x="40" y="76" width="221.91796875" height="28" fill="#e5484d"/>
+<text x="51" y="95" font-size="14" font-weight="600" fill="#fff1f1">Suspect host: leave it running</text>
+<rect x="580" y="90" width="980" height="520" rx="2" fill="#1f262e" stroke="#3d8bd6" stroke-width="1.6"/>
+<rect x="580" y="76" width="233.6171875" height="28" fill="#4da3f0"/>
+<text x="591" y="95" font-size="14" font-weight="600" fill="#10202e">Analyst machine, or a container</text>
+<rect x="70" y="140" width="340" height="83" rx="7" fill="#2d2418" stroke="#e8761a" stroke-width="2"/>
+<text x="84" y="168.0" font-size="15" font-weight="600" fill="#ececec">collect-evidence.sh</text>
+<text x="84" y="192.0" font-size="12" fill="#a3a3aa">sudo sh collect-evidence.sh -o DIR</text>
+<text x="84" y="208.0" font-size="12" fill="#a3a3aa">copies regular files, never follows a symlink</text>
+<rect x="70" y="270" width="340" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="84" y="298.0" font-size="15" font-weight="600" fill="#ececec">Logs copied</text>
+<text x="84" y="322.0" font-size="12" fill="#a3a3aa">audit.log and its rotations, auth.log or</text>
+<text x="84" y="338.0" font-size="12" fill="#a3a3aa">secure, journal.json, Zeek if present</text>
+<rect x="70" y="400" width="340" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="84" y="428.0" font-size="15" font-weight="600" fill="#ececec">Facts recorded</text>
+<text x="84" y="452.0" font-size="12" fill="#a3a3aa">time zone, the host&#x27;s addresses,</text>
+<text x="84" y="468.0" font-size="12" fill="#a3a3aa">a checksum of every file</text>
+<rect x="70" y="510" width="340" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="84" y="538.0" font-size="15" font-weight="600" fill="#ececec">evidence-HOST-TIME.tar.gz</text>
+<text x="84" y="562.0" font-size="12" fill="#a3a3aa">mode 600, inside DIR: copy it off the host</text>
+<text x="84" y="578.0" font-size="12" fill="#a3a3aa">and do not unpack it there</text>
+<rect x="610" y="150" width="168" height="130" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="624" y="178.0" font-size="15" font-weight="600" fill="#ececec">Evidence folder</text>
+<text x="624" y="202.0" font-size="12" fill="#a3a3aa">unpacked, read-only;</text>
+<text x="624" y="218.0" font-size="12" fill="#a3a3aa">kept where it is</text>
+<rect x="800" y="150" width="168" height="130" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="814" y="178.0" font-size="15" font-weight="600" fill="#ececec">inquest ingest</text>
+<text x="814" y="202.0" font-size="12" fill="#a3a3aa">each file with its parser,</text>
+<text x="814" y="218.0" font-size="12" fill="#a3a3aa">host, year and zone</text>
+<rect x="990" y="150" width="168" height="130" rx="7" fill="#2d2418" stroke="#e8761a" stroke-width="2"/>
+<text x="1004" y="178.0" font-size="15" font-weight="600" fill="#ececec">Case</text>
+<text x="1004" y="202.0" font-size="12" fill="#a3a3aa">events, sources, digests,</text>
+<text x="1004" y="218.0" font-size="12" fill="#a3a3aa">the host inventory</text>
+<rect x="1180" y="150" width="168" height="130" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1194" y="178.0" font-size="15" font-weight="600" fill="#ececec">inquest verify</text>
+<text x="1194" y="202.0" font-size="12" fill="#a3a3aa">re-reads the evidence:</text>
+<text x="1194" y="218.0" font-size="12" fill="#a3a3aa">is it unchanged?</text>
+<rect x="1370" y="150" width="168" height="130" rx="7" fill="#1b2c21" stroke="#35b25c" stroke-width="2"/>
+<text x="1384" y="178.0" font-size="15" font-weight="600" fill="#ececec">inquest report</text>
+<text x="1384" y="202.0" font-size="12" fill="#a3a3aa">incidents, playbook,</text>
+<text x="1384" y="218.0" font-size="12" fill="#a3a3aa">the raw lines cited</text>
+<rect x="610" y="340" width="450" height="83" rx="7" fill="#331f21" stroke="#e5484d" stroke-width="2"/>
+<text x="624" y="368.0" font-size="15" font-weight="600" fill="#ececec">A case remembers where the evidence is</text>
+<text x="624" y="392.0" font-size="12" fill="#a3a3aa">verify re-reads each file from the path it was ingested from.</text>
+<text x="624" y="408.0" font-size="12" fill="#a3a3aa">In a container, mount the same folders on every run.</text>
+<rect x="610" y="470" width="450" height="83" rx="7" fill="#2a2040" stroke="#7a5ad0" stroke-width="2"/>
+<text x="624" y="498.0" font-size="15" font-weight="600" fill="#ececec">inquest investigate: optional</text>
+<text x="624" y="522.0" font-size="12" fill="#a3a3aa">a model proposes, the checker judges every claim.</text>
+<text x="624" y="538.0" font-size="12" fill="#a3a3aa">A hosted model sees the log text; ollama stays local.</text>
+<rect x="1090" y="470" width="440" height="83" rx="7" fill="#262627" stroke="#8c8c92" stroke-width="1.2"/>
+<text x="1104" y="498.0" font-size="15" font-weight="600" fill="#ececec">inquest mcp</text>
+<text x="1104" y="522.0" font-size="12" fill="#a3a3aa">the same read-only answers for an AI assistant,</text>
+<text x="1104" y="538.0" font-size="12" fill="#a3a3aa">over stdio: no network port is opened.</text>
+<rect x="1090" y="340" width="440" height="83" rx="7" fill="#1b2c21" stroke="#35b25c" stroke-width="2"/>
+<text x="1104" y="368.0" font-size="15" font-weight="600" fill="#ececec">Keep the case where the host cannot reach it</text>
+<text x="1104" y="392.0" font-size="12" fill="#a3a3aa">It holds usernames, addresses and commands.</text>
+<text x="1104" y="408.0" font-size="12" fill="#a3a3aa">A case is tamper-evident, not tamper-proof.</text>
+<path d="M240.0,223 L240.0,270" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M240.0,270.0 L235.9,261.0 L244.1,261.0 Z" fill="#9a9aa0"/>
+<path d="M240.0,353 L240.0,400" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M240.0,400.0 L235.9,391.0 L244.1,391.0 Z" fill="#9a9aa0"/>
+<path d="M240.0,483 L240.0,510" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M240.0,510.0 L235.9,501.0 L244.1,501.0 Z" fill="#9a9aa0"/>
+<path d="M778,215.0 L800,215.0" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M800.0,215.0 L791.0,219.1 L791.0,210.9 Z" fill="#9a9aa0"/>
+<path d="M968,215.0 L990,215.0" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M990.0,215.0 L981.0,219.1 L981.0,210.9 Z" fill="#9a9aa0"/>
+<path d="M1158,215.0 L1180,215.0" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M1180.0,215.0 L1171.0,219.1 L1171.0,210.9 Z" fill="#9a9aa0"/>
+<path d="M1348,215.0 L1370,215.0" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M1370.0,215.0 L1361.0,219.1 L1361.0,210.9 Z" fill="#9a9aa0"/>
+<path d="M410,551.5 L486.0,551.5 Q500,551.5 500.0,537.5 L500.0,229.0 Q500,215 514.0,215.0 L610,215.0" fill="none" stroke="#9a9aa0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M610.0,215.0 L601.0,219.1 L601.0,210.9 Z" fill="#9a9aa0"/>
+<rect x="463.65234375" y="373.25" width="72.6953125" height="20" fill="#1e1e1e"/>
+<text x="500.0" y="387.75" font-size="12" text-anchor="middle" fill="#dcdcdf">scp or USB</text>
+</svg>
