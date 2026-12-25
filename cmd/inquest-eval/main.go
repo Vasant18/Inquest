@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/Vasant18/inquest/eval"
+	"github.com/Vasant18/inquest/internal/buildinfo"
 	"github.com/Vasant18/inquest/sim"
 )
 
@@ -15,7 +16,12 @@ func main() {
 	only := flag.String("scenario", "", "one scenario (default: all)")
 	seeds := flag.Int("seeds", 3, "seeds 1..N per scenario")
 	verbose := flag.Bool("v", false, "print notes under the table")
+	version := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
+	if *version {
+		fmt.Println(buildinfo.String("inquest-eval"))
+		return
+	}
 	names := sim.Scenarios
 	if *only != "" {
 		names = []string{*only}

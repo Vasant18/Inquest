@@ -271,3 +271,12 @@ func TestAScriptedTurnIsOneThingOrTheOther(t *testing.T) {
 		t.Errorf("%s", errs)
 	}
 }
+
+func TestVersionIsOneLineForEveryFormOfTheFlag(t *testing.T) {
+	for _, a := range []string{"version", "-version", "--version"} {
+		out, _, code := run(t, "", nil, a)
+		if code != 0 || !strings.HasPrefix(out, "inquest ") || strings.Count(out, "\n") != 1 {
+			t.Errorf("%s: code %d, output %q", a, code, out)
+		}
+	}
+}

@@ -18,6 +18,7 @@ import (
 	"github.com/Vasant18/inquest/casefile"
 	"github.com/Vasant18/inquest/check"
 	"github.com/Vasant18/inquest/event"
+	"github.com/Vasant18/inquest/internal/buildinfo"
 	"github.com/Vasant18/inquest/mcp"
 	"github.com/Vasant18/inquest/query"
 	"github.com/Vasant18/inquest/report"
@@ -39,12 +40,17 @@ const usage = `usage: inquest COMMAND -case DIR [flags]
   report       -case DIR [-format md|json] [-title T]
   investigate  -case DIR [-q QUESTION] [-model anthropic|openai|ollama|scripted:FILE] [-steps N] [-format md|json] [-out FILE]
   mcp          -case DIR
+  version
 
 parsers: %s
 `
 
 // Main runs the command and returns the exit status.
 func Main(args []string, stdin io.Reader, stdout, stderr io.Writer, env Env) int {
+	if len(args) == 1 && (args[0] == "version" || args[0] == "-version" || args[0] == "--version") {
+		fmt.Fprintln(stdout, buildinfo.String("inquest"))
+		return 0
+	}
 	if len(args) == 0 || args[0] == "-h" || args[0] == "help" || args[0] == "-help" {
 		fmt.Fprintf(stderr, usage, strings.Join(source.Names(), ", "))
 		return 2
